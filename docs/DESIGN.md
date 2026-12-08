@@ -871,3 +871,23 @@ src/ui/
 | 2026-12-04 | **三维图分离为独立页 `particles.html`**（用户要求）：参数空间恢复为本文件的二维等高线（§4.2 重新生效），主页面保留入口链接；独立页用真实损失建白色扁圆网格（格子边长 = 长径 ÷ 75）、黄色粒子、单粒子 / 120 粒子、亮度随步长变化。详见 `docs/superpowers/specs/2026-12-04-particle-3d-design.md` | captain |
 | 2026-12-04 | **三维图合并回主演示器**（用户要求）：顶部「二维教学 / 三维粒子实验」切换；三维视图画入 k / b / J 空间坐标系（底面 + 两个背面 + 高度参考线，随视角旋转）；两张视图的控制台都移到图右侧（<960px 落到图下方）；`particles.html` 改为跳转入口，`particles.css` 作用域收进 `.particle-view` | captain |
 | 2026-12-02 | **参数空间改为三维线框曲面**（用户要求「3 维立体图、由线条组成」）：新增 `src/ui/projection.js`（透视正/反投影），`paramView.js` 重写为 41×41 采样 → 20×20 面片、按深度从远到近「深色底 + 色带描边」实现隐藏面剔除；空白拖动旋转、双击复位；k/b 只标两端贴曲面近边，J 轴移左侧作高度标尺；底面保留 6×6 参考网格。本文件 §4.2 的 2D 布局示意失效，其余控件表与状态矩阵不变 | captain |
+| 2026-12-08 | **设置按钮 + 玻璃层「设置与原理」**（用户要求）：顶栏 `#open-settings` 打开全屏玻璃界面；清晰度 0–100 可调并持久化；内含线性回归、梯度下降与「本演示器如何运用这些原理」三节。详见 §15 与 `docs/superpowers/specs/2026-12-08-settings-glass-panel.md` | captain |
+
+## 15. 追加：设置与原理玻璃层（2026-12-08）
+
+> 队长追加需求：顶栏设置按钮 → 新界面；玻璃质感参考对话式深色界面，清晰度可调；
+> 内容包括线性回归 / 梯度下降原理，以及本演示器如何运用这些原理。
+> 详细实现契约：`docs/superpowers/specs/2026-12-08-settings-glass-panel.md`。
+
+- 触发：`#open-settings`（顶栏 `.meta` 最后一项），`index.html#settings` 可直接打开。
+- 面板：`.settings-view` 全屏遮罩 + `.settings-shell` 玻璃表面；沿用 §8 token，
+  内容列最大 760px、左侧目录、26px 圆角、1px 半透明描边、`backdrop-filter`。
+- 清晰度：`#glass-clarity` 0–100 → `--glass-blur` / `--glass-tint` / `--glass-saturate`
+  （0 → 24px / 0.90 / 1.15；64 → 8.6px / 0.721 / 1.37；100 → 0 / 0.62 / 1.5），
+  预设 18 / 64 / 100，选择写入 `localStorage['lg.glassClarity.v1']`。
+- 内容三节（线性回归 / 梯度下降 / 本演示器），数据在 `src/ui/settingsContent.js`，
+  渲染逻辑在 `src/ui/settings.js`。
+- 行为：打开时暂停主演示、`.app[inert]`、锁滚动、焦点陷阱；`Esc` / 关闭按钮 / 点遮罩关闭；
+  关闭后焦点还给触发按钮。
+- 无障碍：`role="dialog"`、`aria-modal="true"`、`aria-labelledby/describedby`、
+  滑杆 `aria-valuetext`、预设 `aria-pressed`、开关通过 `#live-region` 播报。

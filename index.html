@@ -28,6 +28,12 @@
       <a class="badge-link" href="https://www.bilibili.com/video/BV19f421Q7CL" target="_blank" rel="noreferrer">BV19f421Q7CL <span aria-hidden="true">↗</span></a>
       <span class="badge">纯前端 · 无构建</span>
       <span class="pill paused" id="topbar-status" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
+      <button id="open-settings" class="settings-trigger" type="button"
+              aria-haspopup="dialog" aria-controls="settings-view" aria-expanded="false"
+              title="设置与原理">
+        <span class="settings-trigger-icon" aria-hidden="true">⚙</span>
+        <span>设置</span>
+      </button>
     </div>
   </header>
 
@@ -339,6 +345,47 @@
 
 </div>
 
+<div id="settings-view" class="settings-view" hidden>
+  <div class="settings-backdrop" data-settings-close aria-hidden="true"></div>
+  <section id="settings-shell" class="settings-shell" role="dialog" aria-modal="true"
+           aria-labelledby="settings-title" aria-describedby="settings-desc" tabindex="-1">
+    <header class="settings-head">
+      <div class="settings-head-text">
+        <p class="settings-eyebrow" id="settings-eyebrow">Settings · Principles</p>
+        <h2 id="settings-title">设置与原理</h2>
+        <p id="settings-desc" class="settings-lede">调整玻璃清晰度，并读一读这个实验台背后的线性回归与梯度下降。</p>
+      </div>
+      <button id="close-settings" class="settings-close" type="button" aria-label="关闭设置">
+        <span aria-hidden="true">✕</span>
+      </button>
+    </header>
+
+    <section class="settings-glass-control" aria-labelledby="glass-clarity-label">
+      <div class="settings-control-head">
+        <label id="glass-clarity-label" class="settings-control-label" for="glass-clarity">玻璃清晰度</label>
+        <output id="glass-clarity-value" class="settings-control-value" for="glass-clarity">64%</output>
+      </div>
+      <input id="glass-clarity" type="range" min="0" max="100" step="1" value="64"
+             aria-valuetext="64%，标准玻璃">
+      <div class="settings-presets" role="group" aria-label="清晰度预设">
+        <button type="button" class="settings-preset" id="glass-preset-frosted" data-clarity="18" aria-pressed="false">磨砂</button>
+        <button type="button" class="settings-preset" id="glass-preset-standard" data-clarity="64" aria-pressed="true">标准</button>
+        <button type="button" class="settings-preset" id="glass-preset-clear" data-clarity="100" aria-pressed="false">通透</button>
+      </div>
+      <p class="settings-note">往左更磨砂：背景更模糊、底色更实；往右更通透：能看见背后的演示。内容区始终保有可读底衬。</p>
+    </section>
+
+    <div class="settings-body">
+      <nav id="settings-nav" class="settings-nav" aria-label="内容目录"></nav>
+      <div id="settings-content" class="settings-content"></div>
+    </div>
+
+    <footer class="settings-foot">
+      <span>公式口径：J(k,b) = 1/(2n)·Σe²，MSE = 2J；更新式 k ← k − α·∂J/∂k，b ← b − α·∂J/∂b。</span>
+    </footer>
+  </section>
+</div>
+
 <div id="live-region" class="sr-only" aria-live="polite"></div>
 <div id="toast" role="alert"></div>
 
@@ -354,6 +401,8 @@
 <script src="src/ui/projection.js"></script>
 <script src="src/ui/particleModel.js"></script>
 <script src="src/ui/particlePage.js"></script>
+<script src="src/ui/settingsContent.js"></script>
+<script src="src/ui/settings.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

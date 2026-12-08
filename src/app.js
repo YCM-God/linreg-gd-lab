@@ -1096,6 +1096,10 @@
         ro.observe($(id));
       });
     }
+
+    document.addEventListener('lg:modal-change', function (ev) {
+      if (ev.detail && ev.detail.open) pausePlayback();
+    });
   }
 
   function debounce(fn, ms) {
@@ -1150,6 +1154,7 @@
   }
 
   function onGlobalKey(ev) {
+    if (window.LGUI && window.LGUI.settings && window.LGUI.settings.isOpen()) return;
     if ($('teaching-view').hidden) return;
     if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (isField(ev.target)) return;

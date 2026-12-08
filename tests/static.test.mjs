@@ -46,6 +46,11 @@ const REQUIRED_IDS = [
   'rate-value', 'particle-speed-value', 'particle-play', 'particle-step', 'particle-reset',
   'mode-single', 'mode-multi', 'view-reset', 'round', 'particle-summary', 'particle-readouts',
   'particle-detail',
+  // 设置 / 玻璃层
+  'open-settings', 'settings-view', 'settings-shell', 'close-settings',
+  'glass-clarity', 'glass-clarity-value',
+  'glass-preset-frosted', 'glass-preset-standard', 'glass-preset-clear',
+  'settings-nav', 'settings-content', 'settings-title', 'settings-desc',
 ];
 
 test('index.html：关键元素 id 齐全', () => {
@@ -92,6 +97,8 @@ test('index.html：脚本全部本地、按序、经典脚本（file:// 可加�
     'src/ui/projection.js',
     'src/ui/particleModel.js',
     'src/ui/particlePage.js',
+    'src/ui/settingsContent.js',
+    'src/ui/settings.js',
     'src/app.js',
   ]);
   for (const rel of srcs) {

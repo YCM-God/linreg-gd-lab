@@ -34,11 +34,12 @@ python -m http.server 8000
 ## 2. 目录结构
 
 ```
-index.html                 # 页面骨架：二维教学 + 三维粒子实验两个视图
+index.html                 # 页面骨架：二维教学 + 三维粒子实验 + 设置玻璃层
+linreg-gd-lab-standalone.html  # 单文件版：内联全部 CSS/JS，双击即可运行（由 tools 生成）
 particles.html             # 旧入口，自动跳回 index.html#particles
 src/
   app.js                   # 状态机、控件绑定、播放循环、rAF 重绘（无构建经典脚本）
-  styles.css               # 深色主题 token、布局、断点、reduced-motion
+  styles.css               # 深色主题 token、布局、断点、reduced-motion + 设置玻璃层样式
   ui/
     kernel.js              # ← 由 src/lib 机械转写（见第 3 节），运行时数值内核
     presets.js             # ← 由 data/presets.json 转出（无 fetch）
@@ -49,11 +50,15 @@ src/
     projection.js          # 3D 投影纯数学（正/反投影、相机钳制；独立页与 Node 测试共用）
     particleModel.js       # 独立页的纯函数：椭圆网格 / 种子 / 单步 / 亮度 / 状态
     particlePage.js        # 三维视图的画布、空间坐标系、动画与控件
+    settingsContent.js     # ← 设置层内容数据：线性回归 / 梯度下降 / 本演示器（纯数据）
+    settings.js            # ← 设置玻璃层：清晰度映射、渲染、打开/关闭、焦点与持久化
   particles.css            # 三维视图样式（作用域 .particle-view）
     sliceView.js           # L(k) 截面
     nonconvex.js           # 进阶演示的纯函数 f / df / runLocal（不碰 DOM，可被测试 import）
     nonconvexView.js       # 进阶演示 Canvas
 src/lib/                   # 数学内核（t1 产出，本任务未改动）
+tools/
+  build-standalone.mjs     # 生成单文件版（内联 CSS 与 15 个经典脚本）
 data/presets.json          # 数据集 / α 场景 / 五步脚本（t3 产出）
 content/  docs/  mockup/   # 文案、规格、设计稿（只读参考）
 ```
@@ -114,6 +119,8 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 - **切换视图**：顶部「二维教学 / 三维粒子实验」。切换时另一边会暂停，各自保留自己的进度。
 - **控制台**（两张视图都在图右侧）：数据集切换、α（η）对数滑块、4 档场景、播放/暂停、单步、重置、速度（1–20 步/秒）、显示开关。
 - **教学步骤 1–5**：一键套用该步的数据集、α、起点与高亮，并显示讲解。
+- **设置与原理**：点顶栏右侧「⚙ 设置」（或直接打开 `index.html#settings`）进入玻璃层；
+  拖动「玻璃清晰度」可调磨砂 ↔ 通透，`Esc` / 关闭按钮 / 点遮罩退出。详见第 12 节。
 
 | 按键 | 作用 |
 |---|---|
@@ -186,6 +193,46 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
   - 三维网格在画布上的宽高比约 2.7（扁圆），完整落在画布内；k / b / J 三条轴各自有可辨识的像素；
   - 二维视图的控制台在参数图右侧，三维视图的控制台在三维图右侧；窄屏（<960px）时落到图下方；
   - 120 颗粒子连续播放时帧间隔约 16.5ms。
+  - 设置玻璃层（2026-12-08）：`tests/settings-smoke.mjs` 24/24 通过；打开/关闭、清晰度
+    0/64/100 的 CSS 变量、预设同步、刷新记忆、Esc/遮罩关闭、焦点归还、目录跳转、
+    390px 无横向溢出、`#settings` 直达、无 console error 均实测通过。
+
+## 12. 设置与原理玻璃层（2026-12-08）
+
+顶栏右侧「⚙ 设置」打开的独立界面；实现契约见
+`docs/superpowers/specs/2026-12-08-settings-glass-panel.md`。
+
+- **玻璃外观**：深色半透明面板 + `backdrop-filter` 模糊/饱和，26px 圆角、1px 半透明描边、
+  柔和投影；内容列最大 760px、左侧目录，接近对话式深色界面。截图见
+  `docs/screenshots/settings-glass-1280.png`。
+- **清晰度**：0–100 滑杆，映射 `--glass-blur` / `--glass-tint` / `--glass-saturate`
+  （0 → 24px / 0.90 / 1.15，64 → 8.6px / 0.721 / 1.37，100 → 0 / 0.62 / 1.5）；
+  三档预设「磨砂 18 / 标准 64 / 通透 100」；选择写入 `localStorage['lg.glassClarity.v1']`。
+- **内容三节**：线性回归（模型 / 残差 / 平方损失 / 凸性）、梯度下降（地形 / 梯度 / 更新式 /
+  学习率 / 收敛）、本演示器如何运用这些原理（残差平方块、`L(k)` 截面、等高线、两个箭头、
+  下降轨迹、四档 α、五步教学、非凸卡、三维粒子、拖动探索）。
+- **交互与无障碍**：点击按钮或 `index.html#settings` 打开；`Esc`、关闭按钮、点遮罩关闭；
+  打开时暂停主演示、`.app` 设 `inert`、锁页面滚动、焦点陷阱；关闭后焦点还给触发按钮；
+  `role="dialog"` / `aria-modal="true"`，开关通过 `#live-region` 播报。
+- **文件**：`src/ui/settingsContent.js`（纯数据）、`src/ui/settings.js`
+  （`window.LGUI.settings`，含纯函数 `clarityToVars`）；样式追加在 `src/styles.css` 末尾，
+  脚本位于 `index.html` 的 `app.js` 之前（经典脚本，`file://` 可开）。
+- **验证**：`node tests/settings.test.mjs`（11 项）、`node tests/static.test.mjs`（8 项）、
+  `node tests/settings-smoke.mjs`（24 项，headless Edge），以及既有 `tests/smoke.mjs`
+  （66 项）全绿。截图：`docs/screenshots/settings-trigger-1280.png`、
+  `settings-glass-1280.png`、`settings-glass-clear-1280.png`、`settings-glass-390.png`。
+- **交付文档**：`设置按钮设计说明.md`（项目根目录，含需求、视觉、内容、文件清单与验证结论）。
+
+## 13. 单文件版（2026-12-08）
+
+`linreg-gd-lab-standalone.html`：把 `index.html` 引用的 `styles.css`、`particles.css` 与
+15 个经典脚本内联成一个 HTML（约 259 KB），不依赖 `src/` 目录，双击即可离线运行；
+二维教学、三维粒子实验、设置玻璃层全部保留。
+
+- 重新生成：`node tools/build-standalone.mjs`（改了 `index.html` / `src/` 之后执行）；
+- 验收：`tests/settings-smoke.mjs` 通过 `LG_PAGE_URL` 指向单文件版，24/24 通过；
+  `#particles` 截图见 `docs/screenshots/standalone-particles-1280.png`；
+- 注意：单文件版是**生成物**，不要直接改它；以 `index.html` + `src/` 为准。
 
 ---
 
