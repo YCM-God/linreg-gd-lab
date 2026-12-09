@@ -21,6 +21,13 @@
 
   var HARD_LIMIT = 5000;
 
+  /** 三张主画布的逻辑尺寸；layoutCanvases() 按容器做 contain 缩放。 */
+  var CANVAS_SIZES = [
+    { id: 'data-canvas', w: 680, h: 380 },
+    { id: 'param-canvas', w: 560, h: 470 },
+    { id: 'slice-canvas', w: 680, h: 160 },
+  ];
+
   function $(id) { return document.getElementById(id); }
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
@@ -70,6 +77,24 @@
     plan: null,
     idx: 0,
     steps: 0,
+  };
+
+  /**
+   * 放大演示层：不复制 canvas、不重建视图，只给原卡片加 .is-zoomed 并用 CSS 放大。
+   * kind 为 'data' | 'param'；lastFocused 用于关闭后归还焦点。
+   */
+  var zoom = {
+    open: false,
+    kind: null,
+    lastFocused: null,
+  };
+  var zoomInerted = [];
+  var zoomTrapBound = false;
+
+  /** 双击 / 拖拽冲突判定：每张画布独立记录按下位置与最近一次拖拽时间。 */
+  var canvasTap = {
+    data: { down: false, dragged: false, startX: 0, startY: 0, suppressUntil: 0 },
+    param: { down: false, dragged: false, startX: 0, startY: 0, suppressUntil: 0 },
   };
 
   /* ------------------------------------------------------------------ *
@@ -539,13 +564,32 @@
     var busy = st === 'dragging' || st === 'loading';
     var dead = st === 'converged' || st === 'diverged';
 
-    var playBtn = $('btn-play');
-    playBtn.disabled = busy || dead;
-    playBtn.textContent = st === 'playing' ? '⏸ 暂停' : (st === 'converged' ? '✓ 已收敛' : st === 'diverged' ? '! 已发散' : '▶ 播放');
-    playBtn.setAttribute('aria-pressed', st === 'playing' ? 'true' : 'false');
+    var playText = st === 'playing' ? '⏸ 暂停' :
+      (st === 'converged' ? '✓ 已收敛' : st === 'diverged' ? '! 已发散' : '▶ 播放');
+    var playDisabled = busy || dead;
+    var playPressed = st === 'playing' ? 'true' : 'false';
 
-    $('btn-step').disabled = busy || st === 'playing' || dead;
-    $('btn-reset').disabled = busy;
+    // 主控制条与两个放大层的播放按钮保持完全一致（含文案 / disabled / aria-pressed）。
+    ['btn-play', 'zoom-data-play', 'zoom-param-play'].forEach(function (id) {
+      var playBtn = $(id);
+      if (!playBtn) return;
+      playBtn.disabled = playDisabled;
+      playBtn.textContent = playText;
+      playBtn.setAttribute('aria-pressed', playPressed);
+    });
+
+    var stepDisabled = busy || st === 'playing' || dead;
+    ['btn-step', 'zoom-data-step', 'zoom-param-step'].forEach(function (id) {
+      var stepBtn = $(id);
+      if (stepBtn) stepBtn.disabled = stepDisabled;
+    });
+
+    var resetDisabled = busy;
+    ['btn-reset', 'zoom-data-reset', 'zoom-param-reset'].forEach(function (id) {
+      var resetBtn = $(id);
+      if (resetBtn) resetBtn.disabled = resetDisabled;
+    });
+
     $('dataset-select').disabled = busy;
     $('alpha-slider').disabled = st === 'dragging';
 
@@ -566,19 +610,24 @@
     var g = gradNow();
     var iter = Math.max(0, state.history.length - 1);
     var norm = Math.hypot(g.dk, g.db);
-    var lastStep = $('param-last-step');
+
+    // 本步 ΔJ（读数带第 10 项）：方向口径与参数空间的上一步高亮一致。
+    var djEl = $('readout-dj');
+    var djNote = $('readout-dj-note');
     if (iter > 0) {
       var before = state.history[iter - 1].loss;
       var after = state.history[iter].loss;
       var trend = PV.lossDirection(before, after);
-      var change = trend === 'down' ? '下降 ' + F.fmtLoss(before - after) :
-        trend === 'up' ? '回升 ' + F.fmtLoss(after - before) :
+      var delta = after - before;
+      djEl.textContent = F.fmtSigned(delta, 4);
+      djEl.dataset.direction = trend;
+      djNote.textContent = trend === 'down' ? '下降' :
+        trend === 'up' ? '回升' :
         trend === 'flat' ? '持平' : '损失超出数值范围';
-      lastStep.dataset.direction = trend;
-      lastStep.textContent = '第 ' + iter + ' 次迭代 · J ' + F.fmtLoss(before) + ' → ' + F.fmtLoss(after) + ' · ' + change;
     } else {
-      lastStep.dataset.direction = 'idle';
-      lastStep.textContent = '尚未迭代 · 点「单步」查看这一步的损失变化。';
+      djEl.textContent = F.DASH;
+      djEl.dataset.direction = 'idle';
+      djNote.textContent = '尚未迭代';
     }
 
     $('readout-k').textContent = F.fmtCoord(state.k);
@@ -612,6 +661,13 @@
       F.fmtCoord(state.k) + '，b=' + F.fmtCoord(state.b) + '，J=' + F.fmtLoss(loss));
     $('param-canvas').setAttribute('aria-label', '参数空间三维曲面：当前点 (' + F.fmtCoord(state.k) + ', ' +
       F.fmtCoord(state.b) + ')，损失 ' + F.fmtLoss(loss) + '，轨迹 ' + iter + ' 步');
+
+    // 放大层读数：两图共用一行 k / b / J，只显示当前状态的数值快照。
+    var zoomReadout = 'k=' + F.fmtCoord(state.k) + ' · b=' + F.fmtCoord(state.b) + ' · J=' + F.fmtLoss(loss);
+    var dataZoomReadout = $('zoom-data-readout');
+    if (dataZoomReadout) dataZoomReadout.textContent = zoomReadout;
+    var paramZoomReadout = $('zoom-param-readout');
+    if (paramZoomReadout) paramZoomReadout.textContent = zoomReadout;
 
     syncControls();
   }
@@ -685,20 +741,61 @@
    * 绘制
    * ------------------------------------------------------------------ */
 
+  /**
+   * 让画布在最近的 .canvas-box 里做 contain 缩放：
+   * scale = min(boxW / logicalW, boxH / logicalH)，只改内联 CSS 尺寸，
+   * backing store 仍由 LG_CANVAS.fit 按 CSS 像素 × dpr 处理，逻辑坐标不变。
+   * 容器太小 / 隐藏时跳过；尺寸没变化不重复写，避免 ResizeObserver 抖动。
+   */
+  function layoutOneCanvas(canvasId, logicalW, logicalH) {
+    var canvas = $(canvasId);
+    if (!canvas || typeof canvas.closest !== 'function') return;
+    var box = canvas.closest('.canvas-box');
+    if (!box) return;
+    if (box.getClientRects().length === 0) return; // 容器隐藏
+    var boxW = box.clientWidth;
+    var boxH = box.clientHeight;
+    if (boxW < 4 || boxH < 4) return;
+
+    var scale = Math.min(boxW / logicalW, boxH / logicalH);
+    var width = Math.round(logicalW * scale);
+    var height = Math.round(logicalH * scale);
+    if (width < 4 || height < 4) return;
+
+    var nextW = width + 'px';
+    var nextH = height + 'px';
+    if (canvas.style.width === nextW && canvas.style.height === nextH) return;
+    canvas.style.width = nextW;
+    canvas.style.height = nextH;
+  }
+
+  function layoutCanvases() {
+    for (var i = 0; i < CANVAS_SIZES.length; i += 1) {
+      layoutOneCanvas(CANVAS_SIZES[i].id, CANVAS_SIZES[i].w, CANVAS_SIZES[i].h);
+    }
+  }
+
   function scheduleDraw() {
     dirty = true;
   }
 
   function draw() {
-    DV.draw($('data-canvas'), {
-      points: state.points,
-      view: state.view,
-      k: state.k,
-      b: state.b,
-      toggles: state.toggles,
-    });
-    PV.draw($('param-canvas'), state, window.performance.now());
-    SV.draw($('slice-canvas'), state);
+    // 放大时只画当前层需要的画布：数据层画数据 + L(k) 截面，参数层只画参数图。
+    var drawData = !zoom.open || zoom.kind === 'data';
+    var drawParam = !zoom.open || zoom.kind === 'param';
+    var drawSlice = !zoom.open || zoom.kind === 'data';
+
+    if (drawData) {
+      DV.draw($('data-canvas'), {
+        points: state.points,
+        view: state.view,
+        k: state.k,
+        b: state.b,
+        toggles: state.toggles,
+      });
+    }
+    if (drawParam) PV.draw($('param-canvas'), state, window.performance.now());
+    if (drawSlice) SV.draw($('slice-canvas'), state);
     if (nc.open) NV.draw($('nc-canvas'), nc);
   }
 
@@ -854,6 +951,217 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * 放大演示层（数据空间 / 参数空间）
+   * ------------------------------------------------------------------ */
+
+  function zoomCardFor(kind) {
+    return kind === 'data' ? $('data-panel') : kind === 'param' ? $('param-panel') : null;
+  }
+
+  function zoomTriggerFor(kind) {
+    return kind === 'data' ? $('zoom-data') : kind === 'param' ? $('zoom-param') : null;
+  }
+
+  function zoomCloseFor(kind) {
+    return kind === 'data' ? $('zoom-data-close') : kind === 'param' ? $('zoom-param-close') : null;
+  }
+
+  function isNodeVisible(node) {
+    if (!node) return false;
+    if (typeof node.getClientRects === 'function' && node.getClientRects().length > 0) return true;
+    return node.offsetParent !== null;
+  }
+
+  function canFocus(node) {
+    return !!node && typeof node.focus === 'function' && node !== document.body &&
+      node !== document.documentElement && document.contains(node) && isNodeVisible(node);
+  }
+
+  /**
+   * 放大时把背景整体设为 inert；记录原本就 inert 的节点，关闭时按原样恢复。
+   * #open-particles 所在的工具条在 #controls 内，已被覆盖。
+   */
+  function setZoomInert(kind) {
+    zoomInerted = [];
+    var nodes = [
+      document.querySelector('.topbar'),
+      document.querySelector('.steps'),
+      $('readouts'),
+      $('controls'),
+      kind === 'data' ? $('param-panel') : $('data-panel'),
+    ];
+    for (var i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      if (!node) continue;
+      var wasInert = node.hasAttribute('inert');
+      if (!wasInert) node.setAttribute('inert', '');
+      zoomInerted.push({ node: node, wasInert: wasInert });
+    }
+  }
+
+  function clearZoomInert() {
+    for (var i = 0; i < zoomInerted.length; i += 1) {
+      var item = zoomInerted[i];
+      if (!item.wasInert) item.node.removeAttribute('inert');
+    }
+    zoomInerted = [];
+  }
+
+  /** 放大卡片内可 Tab 到的元素：画布 + 未禁用按钮（关闭、播放、单步、重置）。 */
+  function zoomFocusables() {
+    var card = zoomCardFor(zoom.kind);
+    if (!card || typeof card.querySelectorAll !== 'function') return [];
+    var nodes = card.querySelectorAll(
+      'button:not([disabled]), canvas, [tabindex]:not([tabindex="-1"])'
+    );
+    var list = [];
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (isNodeVisible(nodes[i])) list.push(nodes[i]);
+    }
+    return list;
+  }
+
+  function onZoomTrapKeydown(ev) {
+    if (!zoom.open || ev.key !== 'Tab') return;
+    var list = zoomFocusables();
+    if (!list.length) {
+      ev.preventDefault();
+      return;
+    }
+    var active = document.activeElement;
+    var first = list[0];
+    var last = list[list.length - 1];
+    var inside = list.indexOf(active) >= 0;
+    if (ev.shiftKey) {
+      if (!inside || active === first) {
+        ev.preventDefault();
+        last.focus();
+      }
+    } else if (!inside || active === last) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
+  function openZoom(kind) {
+    if (zoom.open || nc.open || (kind !== 'data' && kind !== 'param')) return;
+    var card = zoomCardFor(kind);
+    if (!card) return;
+    var trigger = zoomTriggerFor(kind);
+    var active = document.activeElement;
+    zoom.lastFocused = active && active !== document.body && active !== document.documentElement
+      ? active : null;
+    zoom.open = true;
+    zoom.kind = kind;
+
+    setZoomInert(kind);
+    card.classList.add('is-zoomed');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', kind === 'data' ? '数据空间放大演示' : '参数空间放大演示');
+    var backdrop = $('zoom-backdrop');
+    if (backdrop) backdrop.hidden = false;
+    document.body.classList.add('zoom-open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+
+    if (!zoomTrapBound) {
+      document.addEventListener('keydown', onZoomTrapKeydown);
+      zoomTrapBound = true;
+    }
+
+    announce(kind === 'data' ? '已放大数据空间图' : '已放大参数空间图');
+
+    // 等 CSS 的 is-zoomed 布局生效后再量画布容器；否则会沿用放大前的尺寸。
+    window.requestAnimationFrame(function () {
+      if (!zoom.open) return;
+      layoutCanvases();
+      scheduleDraw();
+      var closeBtn = zoomCloseFor(kind);
+      if (closeBtn) closeBtn.focus();
+    });
+  }
+
+  function closeZoom() {
+    if (!zoom.open) return;
+    var kind = zoom.kind;
+    var card = zoomCardFor(kind);
+    var trigger = zoomTriggerFor(kind);
+    var lastFocused = zoom.lastFocused;
+
+    if (card) {
+      card.classList.remove('is-zoomed');
+      card.removeAttribute('role');
+      card.removeAttribute('aria-modal');
+      card.removeAttribute('aria-label');
+    }
+    var backdrop = $('zoom-backdrop');
+    if (backdrop) backdrop.hidden = true;
+    document.body.classList.remove('zoom-open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    if (zoomTrapBound) {
+      document.removeEventListener('keydown', onZoomTrapKeydown);
+      zoomTrapBound = false;
+    }
+    clearZoomInert();
+
+    zoom.open = false;
+    zoom.kind = null;
+    zoom.lastFocused = null;
+
+    if (canFocus(lastFocused) && card && card.contains(lastFocused)) lastFocused.focus();
+    else if (trigger) trigger.focus();
+
+    layoutCanvases();
+    scheduleDraw();
+    announce('已退出放大演示');
+  }
+
+  /* --- 双击 / 拖拽冲突：位移 > 6px 视为拖拽，其后 400ms 内的 dblclick 忽略 --- */
+
+  function onCanvasTapDown(kind, ev) {
+    var tap = canvasTap[kind];
+    tap.down = true;
+    tap.dragged = false;
+    tap.startX = ev.clientX;
+    tap.startY = ev.clientY;
+  }
+
+  function onCanvasTapMove(kind, ev) {
+    var tap = canvasTap[kind];
+    if (!tap.down || tap.dragged) return;
+    if (Math.hypot(ev.clientX - tap.startX, ev.clientY - tap.startY) > 6) tap.dragged = true;
+  }
+
+  function onCanvasTapUp(kind) {
+    var tap = canvasTap[kind];
+    if (!tap.down) return;
+    tap.down = false;
+    if (tap.dragged) tap.suppressUntil = window.performance.now() + 400;
+  }
+
+  function onCanvasDoubleClick(kind) {
+    var tap = canvasTap[kind];
+    if (window.performance.now() < tap.suppressUntil) return;
+    openZoom(kind);
+  }
+
+  function bindCanvasZoom(canvasId, kind) {
+    var canvas = $(canvasId);
+    if (!canvas) return;
+    canvas.addEventListener('pointerdown', function (ev) { onCanvasTapDown(kind, ev); });
+    canvas.addEventListener('pointermove', function (ev) { onCanvasTapMove(kind, ev); });
+    canvas.addEventListener('pointerup', function () { onCanvasTapUp(kind); });
+    canvas.addEventListener('pointercancel', function () { onCanvasTapUp(kind); });
+    canvas.addEventListener('dblclick', function () { onCanvasDoubleClick(kind); });
+    // canvas 聚焦时 Enter 打开对应放大层（方向键仍走 onDataKey / onParamKey）。
+    canvas.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      openZoom(kind);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
    * 进阶卡片
    * ------------------------------------------------------------------ */
 
@@ -987,17 +1295,49 @@
     if (nc.status === 'limit') return '达到 200 步上限';
     if (nc.status === 'playing') return '下降中 x=' + F.fmtCoord(nc.x);
     if (nc.status === 'paused') return '已暂停 x=' + F.fmtCoord(nc.x);
-    if (!nc.started) return '默认收起';
+    if (!nc.started) return '点「进阶」打开';
     return '未开始 · 起点 ' + (nc.x0 === -2 ? '−2' : '0.4');
   }
 
+  /** 进阶模态打开时让背景 inert（设置层用 .app inert；这里不能包住模态自身）。 */
+  var ncInerted = [];
+
+  function setNCInert(on) {
+    if (on) {
+      ncInerted = [];
+      [document.querySelector('.topbar'), $('teaching-view')].forEach(function (node) {
+        if (!node) return;
+        var wasInert = node.hasAttribute('inert');
+        if (!wasInert) node.setAttribute('inert', '');
+        ncInerted.push({ node: node, wasInert: wasInert });
+      });
+      return;
+    }
+    for (var i = 0; i < ncInerted.length; i += 1) {
+      var item = ncInerted[i];
+      if (!item.wasInert) item.node.removeAttribute('inert');
+    }
+    ncInerted = [];
+  }
+
+  /** 进阶卡改为模态层：backdrop + hidden + body 锁滚动 + 焦点进入/归还。 */
   function setNCOpen(open) {
+    if (open && zoom.open) closeZoom();
     nc.open = open;
-    $('nc-panel').dataset.state = open ? 'expanded' : 'collapsed';
+    var panel = $('nc-panel');
+    var backdrop = $('nc-backdrop');
+    panel.hidden = !open;
+    panel.dataset.state = open ? 'expanded' : 'collapsed';
+    if (backdrop) backdrop.hidden = !open;
     $('nc-body').hidden = !open;
     $('nc-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
-    $('nc-toggle').innerHTML = open ? '收起 <span aria-hidden="true">▴</span>' : '展开 <span aria-hidden="true">▾</span>';
+    $('nc-toggle').textContent = '关闭';
+    document.body.classList.toggle('nc-open', open);
+    setNCInert(open);
+
     if (open) {
+      // 与设置层一致：打开模态时先停止主播放，避免背景在遮罩下继续跑。
+      pausePlayback();
       if (!nc.started) {
         nc.started = true;
         nc.x0 = 0.4;
@@ -1006,12 +1346,22 @@
         if (nc.status === 'playing') nc.status = 'paused';
         updateNC();
       }
-      announce('已展开进阶卡片：有坑的曲面');
+      announce('已打开进阶卡片：有坑的曲面');
+      window.requestAnimationFrame(function () {
+        if (!nc.open) return;
+        updateNC();
+        var toggle = $('nc-toggle');
+        if (toggle) toggle.focus();
+      });
     } else {
       if (nc.status === 'playing') nc.status = 'paused';
       updateNC();
-    }
-    scheduleDraw();
+      if (!zoom.open) {
+        var trigger = $('open-nc');
+        if (trigger) trigger.focus();
+      }
+      announce('已关闭进阶卡片');
+    }    scheduleDraw();
   }
 
   /* ------------------------------------------------------------------ *
@@ -1065,12 +1415,30 @@
     paramCanvas.addEventListener('pointercancel', onParamPointerUp);
     paramCanvas.addEventListener('keydown', onParamKey);
 
-    $('nc-toggle').addEventListener('click', function () { setNCOpen(!nc.open); });
-    // 整行可点：点在标题区也展开/收起；键盘操作由 #nc-toggle 承担（避免嵌套可交互元素）
-    document.querySelector('#nc-panel .nc-head').addEventListener('click', function (ev) {
-      if (ev.target.closest('#nc-toggle')) return;
-      setNCOpen(!nc.open);
+    // 放大入口：卡片按钮 / 画布双击 / 画布聚焦时 Enter（见 bindCanvasZoom）。
+    bindCanvasZoom('data-canvas', 'data');
+    bindCanvasZoom('param-canvas', 'param');
+    ['data', 'param'].forEach(function (kind) {
+      var trigger = $('zoom-' + kind);
+      if (trigger) trigger.addEventListener('click', function () { openZoom(kind); });
+      var closeBtn = $('zoom-' + kind + '-close');
+      if (closeBtn) closeBtn.addEventListener('click', closeZoom);
+      var playBtn = $('zoom-' + kind + '-play');
+      if (playBtn) playBtn.addEventListener('click', togglePlay);
+      var stepBtn = $('zoom-' + kind + '-step');
+      if (stepBtn) stepBtn.addEventListener('click', manualStep);
+      var resetBtn = $('zoom-' + kind + '-reset');
+      if (resetBtn) resetBtn.addEventListener('click', resetRun);
     });
+    var zoomBackdrop = $('zoom-backdrop');
+    if (zoomBackdrop) zoomBackdrop.addEventListener('click', closeZoom);
+
+    // 进阶卡：模态层，只能通过关闭按钮 / 遮罩 / Esc 退出。
+    $('nc-toggle').addEventListener('click', function () { setNCOpen(false); });
+    var openNc = $('open-nc');
+    if (openNc) openNc.addEventListener('click', function () { setNCOpen(true); });
+    var ncBackdrop = $('nc-backdrop');
+    if (ncBackdrop) ncBackdrop.addEventListener('click', function () { setNCOpen(false); });
     $('nc-start-left').addEventListener('click', function () { ncSetStart(-2); });
     $('nc-start-right').addEventListener('click', function () { ncSetStart(0.4); });
     $('nc-reset').addEventListener('click', function () { ncReset(); announce('非凸演示：已重置'); });
@@ -1088,7 +1456,10 @@
       }
     });
 
-    window.addEventListener('resize', debounce(function () { scheduleDraw(); }, 80));
+    window.addEventListener('resize', debounce(function () {
+      layoutCanvases();
+      scheduleDraw();
+    }, 80));
 
     if (typeof ResizeObserver !== 'undefined') {
       var ro = new ResizeObserver(function () { scheduleDraw(); });
@@ -1097,8 +1468,11 @@
       });
     }
 
+    // 设置层是覆盖整个 .app 的模态：打开时先退出放大层，避免 inert 冲突。
     document.addEventListener('lg:modal-change', function (ev) {
-      if (ev.detail && ev.detail.open) pausePlayback();
+      if (!ev.detail || !ev.detail.open) return;
+      if (zoom.open) closeZoom();
+      pausePlayback();
     });
   }
 
@@ -1125,6 +1499,8 @@
 
     function selectView(show3D) {
       if (show3D) {
+        if (zoom.open) closeZoom();
+        if (nc.open) setNCOpen(false);
         pausePlayback();
         if (nc.status === 'playing') {
           nc.status = 'paused';
@@ -1134,14 +1510,21 @@
       }
       lesson.hidden = show3D;
       scene.hidden = !show3D;
-      $('teaching-footer').hidden = show3D;
       $('topbar-status').hidden = show3D;
+      document.body.classList.toggle('view-3d', show3D);
+      document.body.classList.toggle('view-2d', !show3D);
       showLesson.setAttribute('aria-pressed', String(!show3D));
       showScene.setAttribute('aria-pressed', String(show3D));
       showLesson.classList.toggle('is-on', !show3D);
       showScene.classList.toggle('is-on', show3D);
       particleView.setVisible(show3D);
-      if (!show3D) scheduleDraw();
+      if (!show3D) {
+        // 回二维：等布局恢复后再按新容器尺寸 contain 画布。
+        window.requestAnimationFrame(function () {
+          layoutCanvases();
+          scheduleDraw();
+        });
+      }
     }
 
     showLesson.addEventListener('click', function () { selectView(false); });
@@ -1169,6 +1552,14 @@
     }
     if (key === 's' || key === 'S') { ev.preventDefault(); manualStep(); return; }
     if (key === 'r' || key === 'R') { ev.preventDefault(); resetRun(); return; }
+    // 全局 f：打开数据空间放大层（没有该按钮时保持无操作）。
+    if (key === 'f' || key === 'F') {
+      if ($('zoom-data')) {
+        ev.preventDefault();
+        openZoom('data');
+      }
+      return;
+    }
     if (key === 'e' || key === 'E') {
       ev.preventDefault();
       $('toggle-residual').checked = !state.toggles.residual;
@@ -1197,7 +1588,17 @@
       return;
     }
     if (key === 'Escape') {
-      if (drag) cancelDrag();
+      // 优先级：先取消拖动，再退出放大层，最后关闭进阶模态。
+      if (drag) {
+        ev.preventDefault();
+        cancelDrag();
+      } else if (zoom.open) {
+        ev.preventDefault();
+        closeZoom();
+      } else if (nc.open) {
+        ev.preventDefault();
+        setNCOpen(false);
+      }
       return;
     }
   }
@@ -1251,12 +1652,16 @@
     reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     state.reducedMotion = reducedMotion;
     document.title = P.title;
+    document.body.classList.add('view-2d');
     $('page-h1').textContent = P.h1;
     $('page-subtitle').textContent = P.subtitle;
 
     buildStepRail();
     loadDataset('clean');
     applyStep('step-1', { initial: true, noAutoplay: true });
+    // 首帧前按单屏布局的容器尺寸做 contain，避免画布先按旧比例出现再跳。
+    layoutCanvases();
+    scheduleDraw();
 
     syncSpeedInput();
     syncToggleInputs();

@@ -9,10 +9,12 @@
  * 1) 初始 step-1 读数：k=0.000、b=0.000、J=9.981、迭代 0、已暂停；J 与 MSE 不混用（MSE=2J）；
  * 2) 点某一步 → 自动套用该步 dataset / alpha / k0 / b0（step-2=noisy/0.10，step-5=clean/0.23，其余 clean/0.10）；
  * 3) 四档 α 场景按钮：太小 200 步不收敛、刚好收敛、太大震荡回升、过大发散并弹 toast；
- * 4) 进阶卡片：展开/收起，两个初值分别停在深谷 −1.484 与浅谷 1.332，两者 f 值不同；
- * 5) 1280 / 900 / 640 三种宽度无横向滚动；
- * 6) 画布非空白（像素统计）；截图落到 tests/artifacts/；
- * 7) 离线可开：除 B 站视频链接外没有网络请求；控制台无 error / 无未捕获异常。
+ * 4) 进阶卡：由 #open-nc 打开模态层，背景 inert，两个初值分别停在深谷 −1.484 与浅谷 1.332；
+ * 5) 单屏布局：1280×800 / 1440×900 / 1920×1080 / 1024×768 无滚动，两图 1:1 等高，
+ *    读数带 12 项在图下，控制条在底部；900 / 640 宽按例外堆叠、允许纵向滚动但不横向溢出；
+ * 6) 放大层：按钮或双击进入，数据层含 L(k)、参数层无；打开/关闭不重置，播放中继续，
+ *    背景 inert、dialog 语义、焦点归还；拖拽后紧接双击不误触发；
+ * 7) 三维视图、设置层、离线加载与控制台无 error 回归；截图落到 tests/artifacts/。
  *
  * 退出码：0 = 全部通过；1 = 有失败项（失败项会打印并写入 artifacts/smoke-result.json）。
  */
@@ -149,11 +151,15 @@ async function main() {
   const failedRequests = [];
 
   client.on('Runtime.exceptionThrown', (p) => {
-    errors.push(`未捕获异常：${p.exceptionDetails?.text} ${p.exceptionDetails?.exception?.description || ''}`.trim());
+    const text = `未捕获异常：${p.exceptionDetails?.text} ${p.exceptionDetails?.exception?.description || ''}`.trim();
+    errors.push(text);
+    console.error('[页面异常]', text);
   });
   client.on('Runtime.consoleAPICalled', (p) => {
     if (p.type !== 'error') return;
-    errors.push(`console.error：${p.args.map((a) => a.value ?? a.description).join(' ')}`);
+    const text = `console.error：${p.args.map((a) => a.value ?? a.description).join(' ')}`;
+    errors.push(text);
+    console.error('[控制台错误]', text);
   });
   client.on('Log.entryAdded', (p) => {
     if (p.entry?.level === 'error') errors.push(`日志错误：${p.entry.text} ${p.entry.url || ''}`.trim());
@@ -255,9 +261,13 @@ async function main() {
     restored.step === '0' && resetParams.k === '0.000' && resetParams.b === '0.000',
     JSON.stringify({ step: restored.step, ...resetParams }));
 
-  const stepSummary = () => evaluate(`document.getElementById('param-last-step')?.textContent.trim() ?? ''`);
+  const djRead = () => evaluate(`(() => ({
+    dj: document.getElementById('readout-dj').textContent.trim(),
+    note: document.getElementById('readout-dj-note').textContent.trim(),
+    iter: document.getElementById('readout-iter').textContent.trim(),
+  }))()`);
   await evaluate(`document.getElementById('btn-step').click()`);
-  const first = await stepSummary();
+  const first = await djRead();
   await sleep(750);
   const firstSettled = await viewState();
   const trailVisible = await evaluate(`(() => {
@@ -271,12 +281,14 @@ async function main() {
   check('单步动画结束后保留高亮轨迹和实际落点', firstSettled.step === '1' && trailVisible && firstSettled.image !== restored.image);
   await screenshot('smoke-single-step.png');
   await evaluate(`document.getElementById('btn-step').click()`);
-  const second = await stepSummary();
+  const second = await djRead();
   await evaluate(`document.getElementById('btn-reset').click()`);
-  check('单步显示前后损失和方向，重置清空结果',
-    /第 1 次迭代.*9\.981.*0\.2526.*下降/s.test(first) &&
-    /第 2 次迭代.*0\.2526.*下降/s.test(second) && /尚未迭代/.test(await stepSummary()),
-    JSON.stringify({ first, second }));
+  const resetDj = await djRead();
+  check('单步后「本步 ΔJ」显示负值并标注下降，重置清空',
+    Number(first.dj) < 0 && first.note === '下降' &&
+    Number(second.dj) < 0 && second.note === '下降' &&
+    resetDj.dj === '—' && resetDj.note === '尚未迭代',
+    JSON.stringify({ first, second, resetDj }));
 
   /**
    * 读数可复算：拿页面显示的 (k, b) 与当前数据集，用页面里的 kernel 重算
@@ -477,16 +489,21 @@ async function main() {
     return q('status-pill').textContent.trim();
   })()`);
 
-  /* ---------------- 4. 进阶卡片 ---------------- */
+  /* ---------------- 4. 进阶模态层 ---------------- */
   const nc = await evaluate(`(() => {
     const q = (id) => document.getElementById(id);
     const t = (id) => q(id).textContent.trim();
-    q('nc-toggle').click();
+    q('open-nc').click();
     const out = {
       opened: {
         expanded: q('nc-toggle').getAttribute('aria-expanded'),
-        hidden: q('nc-body').hidden,
+        panelHidden: q('nc-panel').hidden,
+        bodyHidden: q('nc-body').hidden,
+        backdropHidden: q('nc-backdrop').hidden,
         panelState: q('nc-panel').dataset.state,
+        bodyClass: document.body.classList.contains('nc-open'),
+        bgInert: document.querySelector('.topbar').inert === true &&
+          q('teaching-view').inert === true,
       },
     };
     for (const [startId, key] of [['nc-start-left', 'left'], ['nc-start-right', 'right']]) {
@@ -507,8 +524,10 @@ async function main() {
     return out;
   })()`);
 
-  check('进阶卡片可展开（aria-expanded=true，body 可见）',
-    nc.opened.expanded === 'true' && nc.opened.hidden === false && nc.opened.panelState === 'expanded',
+  check('进阶卡由按钮打开（模态可见、遮罩显示、背景 inert、aria-expanded=true）',
+    nc.opened.expanded === 'true' && nc.opened.panelHidden === false && nc.opened.bodyHidden === false &&
+    nc.opened.backdropHidden === false && nc.opened.panelState === 'expanded' && nc.opened.bodyClass === true &&
+    nc.opened.bgInert === true,
     JSON.stringify(nc.opened));
   check('从 −2 出发停在深谷 x=−1.484，状态「全局最优」',
     nc.left.status.includes('全局最优') && nc.left.x === '-1.484' && near(Number(nc.left.fx), -1.435, 0.002) &&
@@ -527,10 +546,20 @@ async function main() {
   const ncCollapsed = await evaluate(`(() => {
     const q = (id) => document.getElementById(id);
     q('nc-toggle').click();
-    return { expanded: q('nc-toggle').getAttribute('aria-expanded'), hidden: q('nc-body').hidden, state: q('nc-panel').dataset.state };
+    return {
+      expanded: q('nc-toggle').getAttribute('aria-expanded'),
+      panelHidden: q('nc-panel').hidden,
+      bodyHidden: q('nc-body').hidden,
+      backdropHidden: q('nc-backdrop').hidden,
+      state: q('nc-panel').dataset.state,
+      bodyClass: document.body.classList.contains('nc-open'),
+      bgInert: document.querySelector('.topbar').inert === true,
+    };
   })()`);
-  check('进阶卡片可收起（aria-expanded=false，body hidden）',
-    ncCollapsed.expanded === 'false' && ncCollapsed.hidden === true && ncCollapsed.state === 'collapsed',
+  check('进阶模态可关闭（面板/遮罩隐藏，背景与 body 解锁）',
+    ncCollapsed.expanded === 'false' && ncCollapsed.panelHidden === true && ncCollapsed.bodyHidden === true &&
+    ncCollapsed.backdropHidden === true && ncCollapsed.state === 'collapsed' &&
+    ncCollapsed.bodyClass === false && ncCollapsed.bgInert === false,
     JSON.stringify(ncCollapsed));
 
   /* ---------------- 4b. 复核「第 5 步 + 带噪声 + α=0.30」截图疑点 ---------------- */
@@ -583,49 +612,89 @@ async function main() {
   })()`);
   await sleep(250);
 
-  /* ---------------- 5. 三种宽度：无横向滚动 + 画布非空白 ---------------- */
-  const widths = [1280, 900, 640];
-  const layout = {};
-  for (const width of widths) {
+  /* ---------------- 5. 单屏布局：双图 / 读数带 / 控制条 ---------------- */
+  async function setViewport(width, height, dpr = 1) {
     await client.send('Emulation.setDeviceMetricsOverride', {
-      width, height: 900, deviceScaleFactor: 1, mobile: false,
+      width, height, deviceScaleFactor: dpr, mobile: false,
     });
     await sleep(500);
-    layout[width] = await evaluate(`(() => {
-      const stats = {};
-      for (const id of ['data-canvas', 'param-canvas', 'slice-canvas']) {
-        const c = document.getElementById(id);
-        const ctx = c.getContext('2d');
-        const d = ctx.getImageData(0, 0, c.width, c.height).data;
-        const bg = [d[0], d[1], d[2], d[3]];
-        let nonBg = 0;
-        const colors = new Set();
-        for (let i = 0; i < d.length; i += 4) {
-          if (d[i] !== bg[0] || d[i + 1] !== bg[1] || d[i + 2] !== bg[2] || d[i + 3] !== bg[3]) nonBg += 1;
-          colors.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-        }
-        stats[id] = { w: c.width, h: c.height, pixels: d.length / 4, nonBg, colors: colors.size };
-      }
-      return {
-        innerW: window.innerWidth,
-        scrollW: document.documentElement.scrollWidth,
-        bodyScrollW: document.body.scrollWidth,
-        canvases: stats,
-      };
-    })()`);
-    await screenshot(`smoke-layout-${width}.png`);
-    const overflow = layout[width].scrollW - layout[width].innerW;
-    check(`${width}px 无横向滚动（scrollWidth ≤ innerWidth）`, overflow <= 1, JSON.stringify({ innerW: layout[width].innerW, scrollW: layout[width].scrollW, overflow }));
-    const drawn = layout[width].canvases;
-    const okData = drawn['data-canvas'].nonBg / drawn['data-canvas'].pixels > 0.01 && drawn['data-canvas'].colors > 20;
-    const okParam = drawn['param-canvas'].nonBg / drawn['param-canvas'].pixels > 0.01 && drawn['param-canvas'].colors > 20;
-    const okSlice = drawn['slice-canvas'].nonBg / drawn['slice-canvas'].pixels > 0.01 && drawn['slice-canvas'].colors > 10;
-    check(`${width}px 画布非空白（数据/参数/截面都有像素内容）`, okData && okParam && okSlice, JSON.stringify(drawn));
   }
 
+  const VIEWPORTS = [
+    { width: 1280, height: 800, single: true },
+    { width: 1440, height: 900, single: true },
+    { width: 1920, height: 1080, single: true },
+    { width: 1024, height: 768, single: true },
+    { width: 900, height: 900, single: false },
+    { width: 640, height: 900, single: false },
+  ];
+  const layout = {};
+  for (const vp of VIEWPORTS) {
+    await setViewport(vp.width, vp.height);
+    layout[vp.width] = await evaluate(`(() => {
+      const q = (id) => document.getElementById(id);
+      const rect = (id) => {
+        const r = q(id).getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+      };
+      const c = q('data-canvas');
+      const p = q('param-canvas');
+      return {
+        innerW: window.innerWidth,
+        innerH: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+        scrollH: document.documentElement.scrollHeight,
+        data: rect('data-panel'),
+        param: rect('param-panel'),
+        readouts: rect('readouts'),
+        controls: rect('controls'),
+        cellCount: document.querySelectorAll('#readouts .readout').length,
+        cellTexts: [...document.querySelectorAll('#readouts .readout')].map((el) => el.textContent.trim()),
+        dataCanvas: { cssW: c.clientWidth, cssH: c.clientHeight, w: c.width, h: c.height },
+        paramCanvas: { cssW: p.clientWidth, cssH: p.clientHeight, w: p.width, h: p.height },
+        sliceVisible: q('slice-panel').getClientRects().length > 0,
+      };
+    })()`);
+    const L = layout[vp.width];
+    await screenshot(`smoke-layout-${vp.width}.png`);
+    check(`${vp.width}px 无横向滚动（scrollWidth ≤ innerWidth）`,
+      L.scrollW - L.innerW <= 1,
+      JSON.stringify({ innerW: L.innerW, scrollW: L.scrollW }));
+    if (vp.single) {
+      check(`${vp.width}×${vp.height} 单屏不滚动（二维）`, L.scrollH <= L.innerH + 1,
+        JSON.stringify({ innerH: L.innerH, scrollH: L.scrollH }));
+      check(`${vp.width}×${vp.height} 双图 1:1 并排、顶对齐、等高`,
+        Math.abs(L.data.width - L.param.width) <= 2 &&
+        Math.abs(L.data.top - L.param.top) <= 2 &&
+        Math.abs(L.data.height - L.param.height) <= 2 &&
+        L.data.right <= L.param.left + 1,
+        JSON.stringify({ data: [L.data.width, L.data.height, L.data.top], param: [L.param.width, L.param.height, L.param.top] }));
+      check(`${vp.width}×${vp.height} 读数带在双图下方、控制条在读数带下方`,
+        L.readouts.top >= Math.max(L.data.bottom, L.param.bottom) - 1 &&
+        L.controls.top >= L.readouts.bottom - 1,
+        JSON.stringify({ readoutsTop: L.readouts.top, chartsBottom: Math.max(L.data.bottom, L.param.bottom), controlsTop: L.controls.top }));
+      check(`${vp.width}×${vp.height} 读数带 12 项齐全且可见`,
+        L.cellCount === 12 && L.cellTexts.every((t) => t.length > 0) && L.readouts.height > 40,
+        JSON.stringify({ count: L.cellCount, height: L.readouts.height }));
+      check(`${vp.width}×${vp.height} 双图画布按逻辑比例 contain、无拉伸`,
+        Math.abs(L.dataCanvas.cssW / L.dataCanvas.cssH - 680 / 380) < 0.03 &&
+        Math.abs(L.paramCanvas.cssW / L.paramCanvas.cssH - 560 / 470) < 0.03 &&
+        L.dataCanvas.cssW >= 300 && L.paramCanvas.cssW >= 250,
+        JSON.stringify({ data: [L.dataCanvas.cssW, L.dataCanvas.cssH], param: [L.paramCanvas.cssW, L.paramCanvas.cssH] }));
+      check(`${vp.width}×${vp.height} 缩略图不显示 L(k) 截面`,
+        L.sliceVisible === false, JSON.stringify({ sliceVisible: L.sliceVisible }));
+    } else {
+      check(`${vp.width}px 窄屏例外：允许纵向滚动但不横向溢出`,
+        L.scrollW - L.innerW <= 1, JSON.stringify({ scrollW: L.scrollW, innerW: L.innerW }));
+    }
+  }
+
+  check('1280×800 双图卡内画布高度 ≥ 300px',
+    layout[1280].dataCanvas.cssH >= 300 && layout[1280].paramCanvas.cssH >= 300,
+    JSON.stringify({ data: layout[1280].dataCanvas.cssH, param: layout[1280].paramCanvas.cssH }));
+
   // 高 DPI：deviceScaleFactor=2 时 backing store 应为 CSS 尺寸 ×2
-  await client.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
-  await sleep(500);
+  await setViewport(1280, 800, 2);
   const hidpi = await evaluate(`(() => {
     const c = document.getElementById('data-canvas');
     return { backing: [c.width, c.height], css: [c.clientWidth, c.clientHeight], dpr: window.devicePixelRatio };
@@ -633,16 +702,242 @@ async function main() {
   check('dpr=2 时画布 backing store = CSS 尺寸 ×2',
     hidpi.dpr === 2 && Math.abs(hidpi.backing[0] - hidpi.css[0] * 2) <= 2 && Math.abs(hidpi.backing[1] - hidpi.css[1] * 2) <= 2,
     JSON.stringify(hidpi));
-  await client.send('Emulation.clearDeviceMetricsOverride');
+
+  /* ---------------- 5b. 双击 / 放大演示层 ---------------- */
+  await setViewport(1280, 800);
+  await evaluate(`(() => {
+    const q = (id) => document.getElementById(id);
+    q('step-rail').querySelector('[data-step="step-1"]').click();
+    if (q('status-pill').textContent.includes('下降中')) q('btn-play').click();
+    return true;
+  })()`);
+  await sleep(300);
+
+  const readCore = () => evaluate(`(() => ({
+    k: document.getElementById('readout-k').textContent.trim(),
+    b: document.getElementById('readout-b').textContent.trim(),
+    alpha: document.getElementById('alpha-value').textContent.trim(),
+    iter: document.getElementById('readout-iter').textContent.trim(),
+    dataset: document.getElementById('dataset-select').value,
+  }))()`);
+
+  const beforeZoom = await readCore();
+  await evaluate(`document.getElementById('zoom-data').click()`);
+  await sleep(450);
+  const zoomOpen = await evaluate(`(() => {
+    const q = (id) => document.getElementById(id);
+    const card = q('data-panel');
+    const param = q('param-panel');
+    const slice = q('slice-panel');
+    const bar = card.querySelector('.zoom-bar');
+    const canvases = [...card.querySelectorAll('canvas')].filter((c) => c.getClientRects().length > 0);
+    const c = q('data-canvas');
+    const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let nonBg = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i] !== px[0] || px[i + 1] !== px[1] || px[i + 2] !== px[2] || px[i + 3] !== px[3]) nonBg += 1;
+    }
+    const sc = q('slice-canvas');
+    const sp = sc.getContext('2d').getImageData(0, 0, sc.width, sc.height).data;
+    let sliceNonBg = 0;
+    for (let i = 0; i < sp.length; i += 4) {
+      if (sp[i] !== sp[0] || sp[i + 1] !== sp[1] || sp[i + 2] !== sp[2] || sp[i + 3] !== sp[3]) sliceNonBg += 1;
+    }
+    return {
+      zoomed: card.classList.contains('is-zoomed'),
+      paramZoomed: param.classList.contains('is-zoomed'),
+      backdropShown: q('zoom-backdrop').hidden === false,
+      bodyClass: document.body.classList.contains('zoom-open'),
+      barVisible: getComputedStyle(bar).display !== 'none',
+      headVisible: getComputedStyle(card.querySelector('.card-head')).display !== 'none',
+      legendVisible: getComputedStyle(q('data-legend')).display !== 'none',
+      sliceVisible: getComputedStyle(slice).display !== 'none' && slice.getClientRects().length > 0,
+      visibleCanvases: canvases.length,
+      mainNonBgRatio: nonBg / (px.length / 4),
+      sliceNonBgRatio: sliceNonBg / (sp.length / 4),
+      readout: q('zoom-data-readout').textContent.trim(),
+      role: card.getAttribute('role'),
+      ariaModal: card.getAttribute('aria-modal'),
+      focused: document.activeElement && document.activeElement.id,
+      inert: ['.topbar', '.steps', '#readouts', '#controls'].map((sel) => {
+        const el = document.querySelector(sel);
+        return !!(el && el.inert);
+      }),
+      cardRect: [Math.round(card.getBoundingClientRect().width), Math.round(card.getBoundingClientRect().height)],
+      windowRect: [innerWidth, innerHeight],
+    };
+  })()`);
+  check('放大按钮 → 数据空间放大层：卡片全屏、遮罩显示、dialog 语义、背景 inert',
+    zoomOpen.zoomed === true && zoomOpen.paramZoomed === false && zoomOpen.backdropShown === true &&
+    zoomOpen.bodyClass === true && zoomOpen.focused === 'zoom-data-close' &&
+    zoomOpen.role === 'dialog' && zoomOpen.ariaModal === 'true' &&
+    zoomOpen.inert.every(Boolean) &&
+    Math.abs(zoomOpen.cardRect[0] - zoomOpen.windowRect[0]) < 80,
+    JSON.stringify({ zoomed: zoomOpen.zoomed, focused: zoomOpen.focused, inert: zoomOpen.inert, card: zoomOpen.cardRect }));
+  check('放大层只保留大图 / L(k) 截面 / 播放条 / 关闭（标题与图例隐藏）',
+    zoomOpen.barVisible === true && zoomOpen.headVisible === false && zoomOpen.legendVisible === false &&
+    zoomOpen.sliceVisible === true && zoomOpen.visibleCanvases === 2 &&
+    zoomOpen.readout.includes('k=') && zoomOpen.readout.includes('J='),
+    JSON.stringify({ bar: zoomOpen.barVisible, head: zoomOpen.headVisible, legend: zoomOpen.legendVisible, slice: zoomOpen.sliceVisible, canvases: zoomOpen.visibleCanvases }));
+  check('放大层主图与 L(k) 截面都完成绘制（非空白）',
+    zoomOpen.mainNonBgRatio > 0.01 && zoomOpen.sliceNonBgRatio > 0.01,
+    JSON.stringify({ main: zoomOpen.mainNonBgRatio, slice: zoomOpen.sliceNonBgRatio }));
+  const afterOpen = await readCore();
+  check('打开放大层不重置 (k, b, α, 数据集, 迭代)',
+    JSON.stringify(afterOpen) === JSON.stringify(beforeZoom), JSON.stringify({ beforeZoom, afterOpen }));
+  await screenshot('smoke-zoom-data-1280.png');
+
+  // 放大层内的演示按钮生效，且底层读数带同步
+  await evaluate(`document.getElementById('zoom-data-step').click()`);
+  await sleep(350);
+  const zoomStep = await evaluate(`(() => ({
+    iter: document.getElementById('readout-iter').textContent.trim(),
+    dj: document.getElementById('readout-dj').textContent.trim(),
+    zoomReadout: document.getElementById('zoom-data-readout').textContent.trim(),
+    k: document.getElementById('readout-k').textContent.trim(),
+    zoomed: document.getElementById('data-panel').classList.contains('is-zoomed'),
+  }))()`);
+  check('放大层「单步」按钮生效，读数带与放大层数值同步',
+    zoomStep.iter === '1' && zoomStep.dj !== '—' && zoomStep.zoomReadout.includes('k=' + zoomStep.k) && zoomStep.zoomed,
+    JSON.stringify(zoomStep));
+
+  await evaluate(`document.getElementById('zoom-data-close').click()`);
+  await sleep(350);
+  const zoomClosed = await evaluate(`(() => ({
+    zoomed: document.getElementById('data-panel').classList.contains('is-zoomed'),
+    backdropHidden: document.getElementById('zoom-backdrop').hidden,
+    bodyClass: document.body.classList.contains('zoom-open'),
+    sliceVisible: document.getElementById('slice-panel').getClientRects().length > 0,
+    focused: document.activeElement && document.activeElement.id,
+    scrollH: document.documentElement.scrollHeight,
+    innerH: innerHeight,
+  }))()`);
+  check('关闭放大层：恢复单屏布局、解除遮罩与 inert、焦点归还',
+    zoomClosed.zoomed === false && zoomClosed.backdropHidden === true && zoomClosed.bodyClass === false &&
+    zoomClosed.sliceVisible === false && zoomClosed.focused === 'zoom-data' &&
+    zoomClosed.scrollH <= zoomClosed.innerH + 1,
+    JSON.stringify(zoomClosed));
+  const afterClose = await readCore();
+  check('关闭放大层不重置状态（迭代保留）',
+    afterClose.iter === zoomStep.iter && afterClose.k === zoomStep.k,
+    JSON.stringify({ zoomStep, afterClose }));
+
+  // 双击参数图 → 只打开参数放大层（单画布、无 L(k)）
+  await evaluate(`document.activeElement && document.activeElement.blur()`);
+  const dblPoint = await evaluate(`(() => {
+    const r = document.getElementById('param-canvas').getBoundingClientRect();
+    return { x: r.left + r.width * 0.14, y: r.top + r.height * 0.16 };
+  })()`);
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...dblPoint, button: 'left', buttons: 1, clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...dblPoint, button: 'left', clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...dblPoint, button: 'left', buttons: 1, clickCount: 2 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...dblPoint, button: 'left', clickCount: 2 });
+  await sleep(450);
+  const dblZoom = await evaluate(`(() => {
+    const q = (id) => document.getElementById(id);
+    const card = q('param-panel');
+    const canvases = [...card.querySelectorAll('canvas')].filter((c) => c.getClientRects().length > 0);
+    return {
+      paramZoomed: card.classList.contains('is-zoomed'),
+      dataZoomed: q('data-panel').classList.contains('is-zoomed'),
+      visibleCanvases: canvases.length,
+      sliceVisible: q('slice-panel').getClientRects().length > 0,
+      barVisible: getComputedStyle(card.querySelector('.zoom-bar')).display !== 'none',
+    };
+  })()`);
+  check('双击参数图只打开参数放大层（单画布、无 L(k)、有播放条）',
+    dblZoom.paramZoomed === true && dblZoom.dataZoomed === false &&
+    dblZoom.visibleCanvases === 1 && dblZoom.sliceVisible === false && dblZoom.barVisible === true,
+    JSON.stringify(dblZoom));
+  await pressKey('Escape', 'Escape', 27);
+  const escClosed = await evaluate(`(() => ({
+    zoomed: document.getElementById('param-panel').classList.contains('is-zoomed'),
+    focused: document.activeElement && document.activeElement.id,
+    bodyClass: document.body.classList.contains('zoom-open'),
+  }))()`);
+  check('Esc 关闭放大层并归还焦点', escClosed.zoomed === false && escClosed.bodyClass === false &&
+    (escClosed.focused === 'zoom-param' || escClosed.focused === 'param-canvas'), JSON.stringify(escClosed));
+
+  // 播放中打开放大层：不中断、不重置；关闭后继续
+  await evaluate(`(() => {
+    const q = (id) => document.getElementById(id);
+    q('step-rail').querySelector('[data-step="step-4"]').click();
+    return true;
+  })()`);
+  await sleep(800);
+  const playA = await evaluate(`document.getElementById('readout-iter').textContent.trim()`);
+  await evaluate(`document.getElementById('zoom-param').click()`);
+  await sleep(1000);
+  const playB = await evaluate(`(() => ({
+    iter: document.getElementById('readout-iter').textContent.trim(),
+    pill: document.getElementById('status-pill').textContent.trim(),
+    zoomed: document.getElementById('param-panel').classList.contains('is-zoomed'),
+  }))()`);
+  check('播放中打开放大层：不暂停、不重置，迭代继续',
+    Number(playB.iter) > Number(playA) && playB.zoomed === true,
+    JSON.stringify({ playA, playB }));
+  await evaluate(`document.getElementById('zoom-param-close').click()`);
+  await sleep(300);
+  const playC = await evaluate(`(() => ({
+    iter: document.getElementById('readout-iter').textContent.trim(),
+    pill: document.getElementById('status-pill').textContent.trim(),
+  }))()`);
+  check('关闭放大层后仍保持同一轮迭代（未重置）',
+    Number(playC.iter) >= Number(playB.iter), JSON.stringify({ playB, playC }));
+  await evaluate(`(() => {
+    const q = (id) => document.getElementById(id);
+    if (q('status-pill').textContent.includes('下降中')) q('btn-play').click();
+    return true;
+  })()`);
+
+  // 拖拽不误触发放大：拖动参数图当前点后立刻双击，应被抑制
+  await evaluate(`document.getElementById('step-rail').querySelector('[data-step="step-1"]').click()`);
+  await sleep(300);
+  const dragPoint = await evaluate(`(async () => {
+    const canvas = document.getElementById('param-canvas');
+    canvas.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const rect = canvas.getBoundingClientRect();
+    const view = window.LG_PRESETS.datasets.find((d) => d.id === document.getElementById('dataset-select').value).view;
+    const pv = window.LGUI.paramView;
+    const p = pv.mapPoint(view, 0, 0);
+    return { x: rect.left + (p.x / pv.W) * rect.width, y: rect.top + (p.y / pv.H) * rect.height };
+  })()`);
+  const dragEnd = { x: dragPoint.x + 70, y: dragPoint.y - 55 };
+  const dragBefore = await readCore();
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...dragPoint, button: 'left', buttons: 1, clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...dragEnd, buttons: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...dragEnd, button: 'left', clickCount: 1 });
+  await sleep(80);
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...dragEnd, button: 'left', buttons: 1, clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...dragEnd, button: 'left', clickCount: 1 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...dragEnd, button: 'left', buttons: 1, clickCount: 2 });
+  await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...dragEnd, button: 'left', clickCount: 2 });
+  await sleep(350);
+  const dragGuard = await evaluate(`(() => ({
+    zoomed: document.querySelector('.chart-card.is-zoomed') !== null,
+    bodyClass: document.body.classList.contains('zoom-open'),
+    k: document.getElementById('readout-k').textContent.trim(),
+  }))()`);
+  check('缩略图拖拽仍可用，拖后紧接双击不会误触发放大',
+    dragGuard.zoomed === false && dragGuard.bodyClass === false && dragGuard.k !== dragBefore.k,
+    JSON.stringify({ dragBefore, dragGuard }));
 
   /* ---------------- 6. 主页面内的三维粒子视图 ---------------- */
   await client.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   const layout2D = await evaluate(`(() => {
-    const graph = document.getElementById('param-panel').getBoundingClientRect();
-    const panel = document.getElementById('controls').getBoundingClientRect();
-    return panel.left >= graph.right - 1 && panel.top < graph.bottom;
+    const q = (id) => document.getElementById(id);
+    const data = q('data-panel').getBoundingClientRect();
+    const param = q('param-panel').getBoundingClientRect();
+    const readouts = q('readouts').getBoundingClientRect();
+    const controls = q('controls').getBoundingClientRect();
+    return {
+      sideBySide: Math.abs(data.top - param.top) <= 2 && Math.abs(data.width - param.width) <= 2 &&
+        data.right <= param.left + 1,
+      below: readouts.top >= Math.max(data.bottom, param.bottom) - 1 && controls.top >= readouts.bottom - 1,
+    };
   })()`);
-  check('二维演示按钮位于图右侧', layout2D);
+  check('二维：两图并排、读数带与控制条位于其下', layout2D.sideBySide && layout2D.below, JSON.stringify(layout2D));
   const switched = await evaluate(`(() => {
     const button = document.getElementById('show-particles');
     if (!button) return false;

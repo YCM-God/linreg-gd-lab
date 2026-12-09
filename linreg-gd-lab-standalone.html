@@ -78,8 +78,11 @@ body {
 a { color: var(--data); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button { font-family: inherit; }
-canvas { display: block; width: 100%; border-radius: var(--radius-inner); background: var(--bg-chart); transition: opacity .16s ease-out; }
-#data-canvas, #param-canvas { touch-action: none; }
+/* 画布尺寸由 JS 按容器计算 contain 尺寸后写入内联 width/height（px）；
+   这里只保留外观，不设 width/height，避免和 JS 抢尺寸。 */
+canvas { display: block; margin: auto; border-radius: var(--radius-inner); background: var(--bg-chart); transition: opacity .16s ease-out; }
+.canvas-box > canvas { max-width: 100%; max-height: 100%; }
+#data-canvas, #param-canvas, #slice-canvas { touch-action: none; }
 .card.is-loading canvas { opacity: .35; }
 
 .sr-only {
@@ -145,18 +148,21 @@ h1 { margin: 0; font-size: 26px; line-height: 1.18; font-weight: 600; letter-spa
   border-color: rgba(255, 183, 77, .55);
   box-shadow: 0 0 0 1px rgba(255, 183, 77, .22), 0 18px 48px -32px rgba(255, 183, 77, .55), var(--shadow-card);
 }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 0; }
-.title-group { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 12px; min-height: 36px; height: 36px; flex: 0 0 auto;
+}
+.title-group { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: nowrap; }
 .zone-dot { width: 8px; height: 8px; border-radius: 2px; flex: 0 0 8px; }
 .zone-dot.data { background: var(--data); box-shadow: 0 0 12px rgba(77, 208, 225, .65); }
 .zone-dot.param { background: var(--param); box-shadow: 0 0 12px rgba(255, 183, 77, .65); }
-.card-head h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.dim { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); white-space: nowrap; }
-.head-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.card-head h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.dim { font-size: 10px; color: var(--text-3); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head-badges { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; flex: 0 0 auto; }
 .chip-badge {
-  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px;
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px;
   border: 1px solid var(--line-2); background: rgba(22, 32, 44, .8); color: var(--text-3);
-  font-size: 10px; font-family: var(--font-mono); white-space: nowrap;
+  font-size: 9px; font-family: var(--font-mono); white-space: nowrap;
 }
 .hl-badge {
   display: none; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px;
@@ -165,24 +171,24 @@ h1 { margin: 0; font-size: 26px; line-height: 1.18; font-weight: 600; letter-spa
 }
 .card[data-highlight="true"] .hl-badge { display: inline-flex; }
 
-/* ---------- 步骤 ---------- */
-.steps { margin-top: 18px; padding: 14px 16px 0; }
-.steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.steps-head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
-.steps-head .note { font-size: 11px; color: var(--text-3); }
-.step-rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+/* ---------- 步骤（压缩为一行 + 单行说明） ---------- */
+.steps { margin-top: 18px; padding: 8px 12px 0; }
+.steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.steps-head h2 { margin: 0; font-size: 12px; line-height: 1.3; font-weight: 600; color: var(--text-2); }
+.steps-head .note { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .step-chip {
-  position: relative; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 7px 10px;
-  border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text-2);
-  font-size: 12px; line-height: 1.3; text-align: left; cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px;
+  border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--text-2);
+  font-size: 11.5px; line-height: 1.25; text-align: left; cursor: pointer;
   transition: background .12s ease-out, border-color .18s cubic-bezier(.2, 0, 0, 1), color .12s ease-out;
 }
 .step-chip:hover { background: var(--bg-2); }
 .step-num {
-  width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; border: 1px solid var(--line-2);
-  display: grid; place-items: center; font: 500 11px var(--font-mono); color: var(--text-3);
+  width: 20px; height: 20px; flex: 0 0 20px; border-radius: 50%; border: 1px solid var(--line-2);
+  display: grid; place-items: center; font: 500 10px var(--font-mono); color: var(--text-3);
 }
-.step-name { min-width: 0; }
+.step-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step-chip.is-done .step-num { border-color: rgba(52, 211, 153, .55); color: var(--ok); }
 .step-chip.is-active {
   background: linear-gradient(180deg, rgba(255, 183, 77, .16), rgba(255, 183, 77, .04));
@@ -194,33 +200,34 @@ h1 { margin: 0; font-size: 26px; line-height: 1.18; font-weight: 600; letter-spa
   background: var(--param); border-radius: 999px; padding: 2px 6px; line-height: 1;
   display: none;
 }
-.step-chip.is-active .step-badge { display: inline-flex; }
+.step-chip.is-active .step-badge { display: none; }
 .step-copy {
-  display: flex; align-items: flex-start; gap: 14px; border-top: 1px solid var(--line-1);
-  margin-top: 10px; padding: 12px 2px 14px; transition: opacity .12s ease-out;
+  display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line-1);
+  margin-top: 6px; padding: 6px 0 8px; overflow: hidden; transition: opacity .12s ease-out;
 }
 .step-copy.is-switching { opacity: 0; }
 .step-tag {
-  flex: 0 0 auto; font-size: 11px; color: var(--param); border: 1px solid rgba(255, 183, 77, .35);
-  background: rgba(255, 183, 77, .08); padding: 3px 8px; border-radius: 999px; white-space: nowrap; margin-top: 1px;
+  flex: 0 0 auto; font-size: 10px; line-height: 1.3; color: var(--param); border: 1px solid rgba(255, 183, 77, .35);
+  background: rgba(255, 183, 77, .08); padding: 2px 8px; border-radius: 999px; white-space: nowrap;
 }
-.step-copy p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--text-2); max-width: 1120px; }
+.step-copy p {
+  margin: 0; min-width: 0; flex: 1 1 auto; font-size: 12px; line-height: 1.4; color: var(--text-2);
+  max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 /* ---------- 工作区 ---------- */
 [hidden] { display: none !important; }
-.view-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 10px; }
+.view-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .demo-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 280px); align-items: start; gap: 20px; margin-top: 20px; }
 .demo-layout .workspace { margin-top: 0; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; align-items: start; }
-.chart-wrap { padding: 12px 16px 0; }
-#data-canvas { aspect-ratio: 680 / 380; }
-#param-canvas { aspect-ratio: 560 / 470; }
+.chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; padding: 6px 12px 8px; }
+/* 数据 / 参数 / 截面画布不再由 CSS 定尺寸（JS 设置内联 px）。 */
 .param-last-step { margin: 8px 16px 0; padding: 9px 12px; border-left: 3px solid #64748b; background: #182432; color: #e2e8f0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .param-last-step[data-direction="down"] { border-color: #5eead4; }
 .param-last-step[data-direction="up"] { border-color: #fbbf24; }
 #param-panel:has(.param-last-step:not([data-direction="idle"])) .param-legend .lg:has(.dash:is(.grad, .step)) { display: none; }
-#slice-canvas { aspect-ratio: 680 / 160; }
-#nc-canvas { aspect-ratio: 760 / 200; }
+#nc-canvas { width: 100%; aspect-ratio: 760 / 200; }
 
 canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -315,8 +322,8 @@ canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .nc-foot b { color: var(--loss); font-weight: 500; }
 
 /* ---------- 控制台 ---------- */
-.controls { min-width: 0; padding: 14px 16px 16px; }
-.controls .icon-btn { width: auto; padding: 0 10px; font-size: 12px; }
+.controls { min-width: 0; padding: 8px 12px; }
+.controls .icon-btn { width: auto; height: 32px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
 .controls-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .controls-head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .controls-head .hint { font-size: 11px; color: var(--text-3); }
@@ -436,8 +443,6 @@ kbd {
 
 @media (max-width: 1119px) {
   .workspace { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
-  .nc-body { grid-template-columns: 1fr; }
-  .step-badge { display: none; }
   .step-rail .step-chip .step-badge { display: none; }
 }
 
@@ -450,16 +455,11 @@ kbd {
   .workspace { grid-template-columns: 1fr; gap: 16px; }
   .step-rail { grid-template-columns: repeat(5, minmax(132px, 1fr)); overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
   .step-chip { scroll-snap-align: start; }
-  .step-copy { flex-direction: column; gap: 8px; }
-  .readouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .readout.status { grid-column: span 1; min-height: 90px; }
+  #particle-readouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .control-grid { grid-template-columns: 1fr 1fr; }
   .control-grid .control:nth-child(3) { grid-column: 1 / -1; }
   .nc-state { display: none; }
-  #data-canvas { min-height: 300px; }
-  #param-canvas { min-height: 320px; }
-  #slice-canvas { min-height: 140px; }
-  #nc-canvas { min-height: 150px; }
+  .nc-body { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 639px) {
@@ -467,12 +467,6 @@ kbd {
   h1 { font-size: 20px; }
   .subtitle { font-size: 12px; }
   .logo { width: 40px; height: 40px; flex-basis: 40px; border-radius: 11px; font-size: 20px; }
-  .steps { padding: 12px 12px 0; }
-  .card-head { padding: 12px 12px 0; }
-  .chart-wrap { padding: 10px 12px 0; }
-  .legend { padding: 8px 12px; }
-  .slice { margin: 0 12px 12px; }
-  .param-legend { padding: 8px 12px; }
   .grad-summary { margin: 0 12px 8px; }
   .tip { margin: 0 12px 12px; }
   .nc-head { padding: 8px 12px; gap: 8px; }
@@ -480,13 +474,9 @@ kbd {
   .nc-title p { display: none; }
   .nc-body { padding: 0 12px 12px; }
   .nc-foot { margin: 0 12px 12px; }
-  .controls { padding: 12px; }
   .control-grid { grid-template-columns: 1fr; }
   .control-grid .control:nth-child(3) { grid-column: auto; }
-  .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .readout:nth-child(7) { grid-column: span 2; }
-  .readout.status { grid-column: span 2; }
-  #data-canvas { aspect-ratio: 680 / 420; }
+  #particle-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -500,6 +490,471 @@ kbd {
 @media (pointer: coarse) {
   .chip, .icon-btn, .btn-primary, .nc-toggle, .step-chip { min-height: 44px; }
 }
+
+/* ==========================================================================
+   二维教学视图 · 单屏布局（body.view-2d）
+   - ≥1024×768：整页不滚动；数据图 / 参数图左右各 50%、等高
+   - 双图下方：读数带；整页底部：控制条
+   - 双击 / ⤢ 放大 → 卡片自身 fixed 成演示层（只留大图 + 播放条 + 一行 k,b,J）
+   - 进阶卡 → #nc-panel.nc-modal 模态层
+   画布尺寸由 JS 按容器计算 contain 尺寸并写入内联 px，这里不设固定 width/height。
+   ========================================================================== */
+
+/* ---------- 单屏骨架 ---------- */
+html:has(body.view-2d) { height: 100%; overflow: hidden; }
+
+body.view-2d { height: 100%; overflow: hidden; }
+
+body.view-2d .app {
+  height: 100vh; /* 旧浏览器兜底 */
+  height: 100dvh;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 14px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body.view-2d #main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.view-2d #teaching-view {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body.view-2d .steps,
+body.view-2d #readouts,
+body.view-2d #controls { flex: 0 0 auto; }
+body.view-2d .steps { margin-top: 0; }
+body.view-2d .readouts-main { margin-top: 0; }
+
+/* 三维视图：恢复普通文档流（不参与单屏约束） */
+body:not(.view-2d) { height: auto; overflow: visible; }
+body:not(.view-2d) .app { height: auto; }
+
+/* ---------- 顶栏压缩 ---------- */
+body.view-2d .topbar { align-items: center; padding: 0 2px; gap: 16px; }
+body.view-2d .brand { flex: 1 1 auto; gap: 12px; min-width: 0; }
+body.view-2d .brand-text { min-width: 0; }
+body.view-2d .logo { width: 40px; height: 40px; flex-basis: 40px; border-radius: 11px; font-size: 20px; }
+body.view-2d .eyebrow { display: none; }
+body.view-2d h1 {
+  font-size: 21px; line-height: 1.2; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+body.view-2d .subtitle {
+  margin-top: 2px; font-size: 11.5px; line-height: 1.35; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.view-2d .topbar .meta {
+  flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-end;
+  gap: 7px; padding-top: 0; min-width: 0; overflow: hidden;
+}
+body.view-2d .view-switch { flex: 0 0 auto; gap: 6px; margin: 0; }
+body.view-2d .view-switch .chip { height: 28px; padding: 0 9px; font-size: 11px; border-radius: 7px; }
+body.view-2d .badge,
+body.view-2d .badge-link { height: 24px; padding: 0 8px; font-size: 10px; }
+body.view-2d .topbar .pill { height: 22px; padding: 0 8px; font-size: 10.5px; }
+body.view-2d .topbar .pill .dot { width: 6px; height: 6px; flex-basis: 6px; }
+body.view-2d .settings-trigger { height: 24px; padding: 0 8px; font-size: 10.5px; }
+body.view-2d .settings-trigger-icon { font-size: 11px; }
+
+/* ---------- 双图区（左右各 50%，等高） ---------- */
+body.view-2d #chart-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.chart-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+
+.chart-card .chart-wrap { flex: 1 1 auto; min-height: 0; padding: 6px 12px 8px; }
+
+.chart-card .canvas-box {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* 图例压缩为卡片底部一行（放大层里隐藏） */
+.chart-card .legend {
+  flex: 0 0 auto;
+  padding: 2px 12px 5px;
+  font-size: 9.5px;
+  line-height: 1.35;
+  gap: 3px 12px;
+  color: var(--text-3);
+}
+.chart-card .legend.legend-param { gap: 3px 10px; }
+.chart-card .legend .sw { width: 7px; height: 7px; margin-right: 4px; }
+.chart-card .legend .lg { gap: 4px; }
+.chart-card .legend .scale .ramp { width: 84px; height: 5px; }
+.chart-card .legend .lg .dash { width: 14px; }
+
+/* 放大按钮 */
+.zoom-trigger {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 8px; border-radius: 6px;
+  border: 1px solid var(--line-2); background: rgba(22, 32, 44, .8); color: var(--text-2);
+  font: 500 10.5px var(--font-ui); white-space: nowrap; cursor: pointer;
+  transition: background .12s ease-out, border-color .12s ease-out, color .12s ease-out;
+}
+.zoom-trigger:hover { background: var(--bg-3); border-color: var(--line-1); color: var(--text-1); }
+
+/* ---------- 读数带（两图下方，12 项） ---------- */
+.readouts-main {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 0;
+  background: var(--line-1);
+  border: 1px solid var(--line-1);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+.readouts-main .readout.wide { grid-column: span 2; }
+.readouts-main .readout {
+  background: var(--bg-1);
+  padding: 5px 8px;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  justify-content: center;
+}
+.readouts-main .readout .label {
+  font: 400 9.5px/1.3 var(--font-mono);
+  letter-spacing: .03em;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.readouts-main .readout .value {
+  font: 500 16px/1.15 var(--font-mono);
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.readouts-main .readout .value.small { font-size: 12.5px; }
+.readouts-main .readout .sub {
+  font-size: 9px;
+  line-height: 1.25;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.readouts-main .readout .mono { font-variant-numeric: tabular-nums; }
+.readouts-main .readout.status {
+  gap: 4px;
+  align-items: flex-start;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(255, 183, 77, .05), var(--bg-1));
+}
+.readouts-main .readout.status .pill { height: 22px; padding: 0 8px; font-size: 10.5px; }
+.readouts-main .readout .hint { font-size: 9.5px; line-height: 1.3; }
+
+/* ---------- 底部控制条（单行密度） ---------- */
+#controls .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 12px;
+}
+#controls .tool-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+#controls .tool-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#controls .select-wrap { flex: 0 0 auto; }
+#controls select {
+  width: 120px; height: 30px; padding: 0 26px 0 9px;
+  font-size: 11.5px; border-radius: 7px;
+}
+#controls .select-wrap .chev { right: 9px; font-size: 10px; }
+#controls input[type="range"] { height: 22px; }
+#controls #alpha-slider { width: 120px; flex: 0 0 120px; }
+#controls #speed-range { width: 86px; flex: 0 0 86px; }
+#controls output {
+  font: 500 12px/1.3 var(--font-mono);
+  color: var(--param);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#controls .chip { height: 28px; padding: 0 8px; font-size: 11px; border-radius: 7px; gap: 5px; }
+#controls .chip .a { font-size: 9.5px; }
+#controls .btn-primary { height: 32px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+#controls .tool-group > .chip { flex: 0 0 auto; }
+#controls .switch { font-size: 11px; gap: 6px; min-width: 0; white-space: nowrap; }
+#controls .switch .track { width: 34px; height: 18px; flex: 0 0 34px; }
+#controls .switch .track::after { width: 14px; height: 14px; top: 1px; left: 1px; }
+#controls .switch input:checked + .track::after { transform: translateX(16px); }
+#controls .toolbar-hint {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 放大演示层（卡片自身全屏） ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(4, 8, 13, .72);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+#zoom-backdrop { z-index: 55; }
+#nc-backdrop { z-index: 65; }
+
+.zoom-only { display: none !important; }
+
+.chart-card.is-zoomed {
+  position: fixed;
+  inset: clamp(8px, 2vw, 24px);
+  z-index: 70;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0f1722, #0b1118);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  box-shadow: 0 30px 90px -30px rgba(0, 0, 0, .9);
+  animation: zoom-card-in .16s ease-out both;
+}
+@keyframes zoom-card-in {
+  from { opacity: 0; transform: scale(.992); }
+  to { opacity: 1; transform: none; }
+}
+
+.chart-card.is-zoomed .zoom-hide { display: none !important; }
+.chart-card.is-zoomed .zoom-only { display: flex !important; }
+.chart-card.is-zoomed .zoom-close { display: grid !important; }
+/* 截面在放大层内部是块级（按 680×160 的 canvas 容器） */
+.chart-card.is-zoomed #slice-panel,
+#slice-panel.is-zoomed { display: block !important; }
+
+.chart-card.is-zoomed .chart-wrap { flex: 1 1 auto; min-height: 0; padding: 10px 12px 6px; }
+
+.zoom-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: rgba(14, 21, 30, .92);
+  color: var(--text-1);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .12s ease-out, border-color .12s ease-out;
+}
+.zoom-close:hover { background: var(--bg-3); border-color: var(--line-1); }
+
+.zoom-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line-1);
+  flex-wrap: wrap;
+}
+.zoom-bar .btn-primary { height: 32px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+.zoom-bar .icon-btn { width: auto; height: 32px; padding: 0 12px; font-size: 11.5px; border-radius: 8px; }
+.zoom-readout {
+  margin-left: auto;
+  font: 12px/1.4 var(--font-mono);
+  color: var(--text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 放大层里的 L(k) 截面：头部 + 150px 画布 */
+.chart-card.is-zoomed .slice {
+  flex: 0 0 auto;
+  margin: 0 12px 8px;
+  padding: 4px 12px 4px;
+  background: var(--bg-chart);
+}
+.chart-card.is-zoomed .slice-head { margin-bottom: 2px; align-items: center; }
+.chart-card.is-zoomed .slice-head h3,
+.chart-card.is-zoomed .slice-head .meta,
+.chart-card.is-zoomed .slice-head .slope { line-height: 1; }
+.chart-card.is-zoomed .slice-head h3 { font-size: 11px; }
+.chart-card.is-zoomed .slice .canvas-box { height: 150px; flex: 0 0 150px; }
+
+/* ---------- 进阶模态层 ---------- */
+#nc-panel.nc-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  margin: auto;
+  width: min(1040px, calc(100vw - 32px));
+  height: auto;
+  max-height: min(86vh, 880px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(167, 139, 250, .35);
+  border-radius: 18px;
+  background:
+    linear-gradient(150deg, rgba(167, 139, 250, .10), rgba(167, 139, 250, 0) 42%),
+    linear-gradient(180deg, rgba(20, 22, 36, .98), rgba(11, 17, 24, .99));
+  box-shadow: 0 40px 120px -40px rgba(0, 0, 0, .92), inset 0 1px 0 rgba(255, 255, 255, .07);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  animation: nc-modal-in .16s ease-out both;
+}
+#nc-panel.nc-modal[hidden] { display: none !important; }
+@keyframes nc-modal-in {
+  from { opacity: 0; transform: translateY(6px) scale(.995); }
+  to { opacity: 1; transform: none; }
+}
+#nc-panel.nc-modal .nc-head {
+  flex: 0 0 auto;
+  padding: 12px 18px;
+  min-height: 0;
+}
+#nc-panel.nc-modal .nc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 0 18px 16px;
+}
+#nc-panel.nc-modal .nc-chart { padding-top: 8px; }
+#nc-panel.nc-modal .nc-side { padding-top: 8px; }
+#nc-panel.nc-modal .nc-foot {
+  flex: 0 0 auto;
+  margin: 0 18px 14px;
+  padding-top: 10px;
+}
+#nc-panel.nc-modal .nc-toggle { height: 30px; }
+#nc-panel.nc-modal .nc-title h2 { font-size: 15px; }
+
+/* ---------- 二维视图断点 ---------- */
+@media (max-width: 1199px) {
+  /* 为 1024 宽的 1–2 行工具栏争取宽度 */
+  #controls .toolbar { gap: 6px 10px; }
+  #controls .tool-presets > .tool-label { display: none; }
+  #controls .tool-presets .chip { padding: 0 7px; }
+  #controls .tool-extra .chip { padding: 0 7px; }
+  #controls #alpha-slider { width: 110px; flex: 0 0 110px; }
+  #controls #speed-range { width: 80px; flex: 0 0 80px; }
+  /* 1024 宽单行 12 项：收窄内边距与副标题字号，保证「初始 9.981」不被截断 */
+  .readouts-main .readout { padding: 5px 6px; }
+  .readouts-main .readout .label { font-size: 9px; }
+  .readouts-main .readout .sub { font-size: 8px; }
+}
+
+@media (max-width: 1099px) {
+  body.view-2d .topbar .meta .badge { display: none; }
+}
+
+@media (max-width: 959px) {
+  .readouts-main { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .readouts-main .readout { min-height: 54px; }
+  #nc-panel.nc-modal .nc-body { grid-template-columns: minmax(0, 1fr); }
+  /* 窄屏放大层：给右上角关闭按钮留一条顶带，避免压住图表 */
+  .chart-card.is-zoomed .chart-wrap { padding: 52px 12px 6px; }
+}
+
+@media (max-width: 699px) {
+  .readouts-main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-height: 760px) {
+  body.view-2d .subtitle { display: none; }
+}
+
+/* 1024×768 这类小屏：步骤区标题让位给双图 */
+@media (max-height: 800px) and (max-width: 1199px) {
+  body.view-2d .steps-head { display: none; }
+  body.view-2d .steps { padding-top: 7px; }
+}
+
+/* ---------- 例外：窄屏 / 矮屏允许纵向滚动并堆叠 ---------- */
+@media (max-width: 959px), (max-height: 639px) {
+  html:has(body.view-2d) { height: auto; overflow: auto; }
+  body.view-2d { height: auto; overflow: auto; }
+  body.view-2d .app { height: auto; min-height: 100dvh; }
+  body.view-2d #main { flex: none; min-height: 0; }
+  body.view-2d #teaching-view { flex: none; height: auto; }
+  body.view-2d #chart-stage {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.view-2d .chart-card { height: 320px; }
+  body.view-2d .chart-card.is-zoomed { height: auto; }
+}
+
+@media (max-width: 639px) {
+  body.view-2d .topbar .meta { flex-wrap: wrap; overflow: visible; }
+  body.view-2d .topbar { gap: 8px; }
+  body.view-2d .step-rail { grid-template-columns: repeat(5, minmax(124px, 1fr)); overflow-x: auto; }
+  body.view-2d .chart-card { height: 300px; }
+}
+
+/* 触屏设备不放大小控件高度，否则单屏预算被撑破（这里显式覆盖文件前面的 44px） */
+@media (pointer: coarse) {
+  body.view-2d .step-chip { min-height: 36px; }
+  body.view-2d .view-switch .chip,
+  body.view-2d #controls .chip { min-height: 28px; }
+  body.view-2d #controls .icon-btn,
+  body.view-2d #controls .btn-primary,
+  .zoom-bar .icon-btn,
+  .zoom-bar .btn-primary { min-height: 32px; }
+}
+
+/* 放大 / 进阶模态打开时锁滚动（窄屏例外也生效），并让 toast 浮在放大层之上 */
+html:has(body.view-2d.zoom-open),
+html:has(body.view-2d.nc-open),
+body.view-2d.zoom-open,
+body.view-2d.nc-open { overflow: hidden; }
+body.zoom-open #toast { z-index: 80; }
 
 /* ==========================================================================
    设置 · 玻璃层（Settings & Principles）
@@ -1019,10 +1474,10 @@ body.settings-open { overflow: hidden; }
 </style>
 <!-- 单文件版：由 tools/build-standalone.mjs 从 index.html + src/ 内联生成；修改请改源文件后重新生成。 -->
 </head>
-<body>
+<body class="view-2d">
 <a class="skip-link" href="#main">跳到主内容</a>
 
-<div class="app">
+<div class="app" id="app">
 
   <!-- ================= 顶栏 ================= -->
   <header class="topbar">
@@ -1037,6 +1492,10 @@ body.settings-open { overflow: hidden; }
     <div class="meta">
       <a class="badge-link" href="https://www.bilibili.com/video/BV19f421Q7CL" target="_blank" rel="noreferrer">BV19f421Q7CL <span aria-hidden="true">↗</span></a>
       <span class="badge">纯前端 · 无构建</span>
+      <nav class="view-switch" aria-label="演示视图">
+        <button id="show-teaching" type="button" class="chip is-on" aria-controls="teaching-view" aria-pressed="true">二维教学</button>
+        <button id="show-particles" type="button" class="chip" aria-controls="particle-view" aria-pressed="false">三维粒子实验</button>
+      </nav>
       <span class="pill paused" id="topbar-status" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
       <button id="open-settings" class="settings-trigger" type="button"
               aria-haspopup="dialog" aria-controls="settings-view" aria-expanded="false"
@@ -1048,12 +1507,7 @@ body.settings-open { overflow: hidden; }
   </header>
 
   <main id="main">
-  <nav class="view-switch" aria-label="演示视图">
-    <button id="show-teaching" type="button" class="chip is-on" aria-controls="teaching-view" aria-pressed="true">二维教学</button>
-    <button id="show-particles" type="button" class="chip" aria-controls="particle-view" aria-pressed="false">三维粒子实验</button>
-  </nav>
-
-  <div id="teaching-view">
+  <div id="teaching-view" class="teaching-view">
   <!-- ================= 教学步骤 ================= -->
   <section class="steps card" aria-labelledby="steps-title">
     <div class="steps-head">
@@ -1073,98 +1527,119 @@ body.settings-open { overflow: hidden; }
     </div>
   </section>
 
-  <!-- ================= 双视图 ================= -->
-  <div class="demo-layout">
-  <div class="workspace">
+  <!-- ================= 双图演示区 ================= -->
+  <div id="zoom-backdrop" class="modal-backdrop" hidden></div>
+
+  <section id="chart-stage" class="chart-stage" aria-label="二维演示">
 
     <!-- 数据空间 -->
-    <section id="data-panel" class="card" data-highlight="true" aria-labelledby="data-title">
-      <div class="card-head">
+    <section id="data-panel" class="chart-card card" data-highlight="true" data-zoom="data" aria-labelledby="data-title">
+      <div class="card-head zoom-hide">
         <div class="title-group">
           <span class="zone-dot data" aria-hidden="true"></span>
           <h2 id="data-title">数据空间</h2>
           <span class="dim" id="data-dim">n=40 · 干净线性</span>
         </div>
         <div class="head-badges">
-          <span class="chip-badge" id="data-mode-badge">可拖动</span>
-          <span class="hl-badge">本步高亮</span>
+          <span class="chip-badge" id="data-mode-badge">残差平方块 · 开</span>
+          <button id="zoom-data" class="zoom-trigger" type="button" aria-label="放大数据空间图" aria-haspopup="dialog" aria-expanded="false" title="双击图表或点此放大">⤢ 放大</button>
         </div>
       </div>
       <div class="chart-wrap">
-        <canvas id="data-canvas" tabindex="0" role="img" aria-describedby="data-desc" aria-label="数据空间：散点与拟合直线"></canvas>
+        <div class="canvas-box"><canvas id="data-canvas" tabindex="0" role="img" aria-describedby="data-desc" aria-label="数据空间：散点与拟合直线"></canvas></div>
       </div>
       <p id="data-desc" class="sr-only">每个散点的竖直短线是残差 e = y − ŷ；方块面积等于 e²。拖动直线改截距 b，拖动手柄或按住 Shift 拖线改斜率 k；方向键可微调。</p>
-      <div id="data-legend" class="legend">
+      <div id="data-legend" class="legend zoom-hide">
         <span><span class="sw data" aria-hidden="true"></span>拟合直线</span>
         <span><span class="sw block" aria-hidden="true"></span>残差平方块（面积 = e²）</span>
-        <span class="num">Σe² <b id="legend-sse">—</b> · MSE <b id="legend-mse">—</b></span>
       </div>
 
-      <section id="slice-panel" class="slice" aria-labelledby="slice-title">
+      <!-- 只在数据空间放大层出现 -->
+      <section id="slice-panel" class="slice zoom-only" aria-labelledby="slice-title">
         <div class="slice-head">
           <h3 id="slice-title">L(k) 截面</h3>
           <span class="meta" id="slice-meta">固定 b = 0.050 · 只看 k</span>
           <span class="slope" id="slice-slope">∂J/∂k = —</span>
         </div>
-        <canvas id="slice-canvas" role="img" aria-label="L(k) 截面：固定 b 时损失随 k 变化的抛物线"></canvas>
+        <div class="canvas-box slice-box"><canvas id="slice-canvas" role="img" aria-label="L(k) 截面：固定 b 时损失随 k 变化的抛物线"></canvas></div>
       </section>
+
+      <button id="zoom-data-close" class="zoom-close zoom-only" type="button" aria-label="关闭数据空间放大">✕</button>
+      <div class="zoom-bar zoom-only">
+        <button id="zoom-data-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
+        <button id="zoom-data-step" class="icon-btn" type="button" aria-label="单步">单步</button>
+        <button id="zoom-data-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
+        <span id="zoom-data-readout" class="zoom-readout">k=0.000 · b=0.000 · J=9.981</span>
+      </div>
     </section>
 
     <!-- 参数空间 -->
-    <section id="param-panel" class="card" data-highlight="false" aria-labelledby="param-title">
-      <div class="card-head">
+    <section id="param-panel" class="chart-card card" data-highlight="false" data-zoom="param" aria-labelledby="param-title">
+      <div class="card-head zoom-hide">
         <div class="title-group">
           <span class="zone-dot param" aria-hidden="true"></span>
           <h2 id="param-title">参数空间</h2>
           <span class="dim" id="param-dim">k ∈ [0, 3] · b ∈ [−2, 3]</span>
         </div>
         <div class="head-badges">
-          <button type="button" class="chip" id="open-particles">查看三维损失曲面</button>
-          <span class="chip-badge" id="param-mode-badge">等高线 · J</span>
-          <span class="hl-badge">本步高亮</span>
+          <span class="chip-badge" id="param-mode-badge">轨迹 · 开</span>
+          <button id="zoom-param" class="zoom-trigger" type="button" aria-label="放大参数空间图" aria-haspopup="dialog" aria-expanded="false" title="双击图表或点此放大">⤢ 放大</button>
         </div>
       </div>
       <div class="chart-wrap">
-        <canvas id="param-canvas" tabindex="0" role="img" aria-describedby="param-desc" aria-label="参数空间：损失等高线与下降轨迹"></canvas>
+        <div class="canvas-box"><canvas id="param-canvas" tabindex="0" role="img" aria-describedby="param-desc" aria-label="参数空间：损失等高线与下降轨迹"></canvas></div>
       </div>
       <p id="param-desc" class="sr-only">每一圈等高线表示相同的损失 J；越靠里损失越低，空心环是最低点。橙色箭头指向最陡上坡，绿色箭头是这一步下降的方向。拖动当前点可以换一个起点。</p>
-      <div id="param-last-step" class="param-last-step" data-direction="idle">尚未迭代 · 点「单步」查看这一步的损失变化。</div>
-      <div id="param-legend" class="param-legend">
+      <div id="param-legend" class="legend legend-param zoom-hide">
         <span class="scale">J 低<span class="ramp" aria-hidden="true"></span>高</span>
         <span class="lg"><span class="dot current" aria-hidden="true"></span>当前点</span>
         <span class="lg"><span class="dot opt" aria-hidden="true"></span>最低点</span>
         <span class="lg"><span class="dash grad" aria-hidden="true"></span>∇J 上坡</span>
         <span class="lg"><span class="dash step" aria-hidden="true"></span>下一步预览</span>
       </div>
-      <div id="grad-summary" class="grad-summary">
-        <div class="row"><span>梯度 ∇J = (∂J/∂k, ∂J/∂b)</span><span class="mono" id="grad-vector">(—, —)</span></div>
-        <div class="row"><span>|∇J|</span><span class="mono" id="grad-norm">—</span></div>
-        <div class="row"><span>下一步 Δ(k, b) = −α∇J</span><span class="mono" id="grad-step">(—, —)</span></div>
+
+      <button id="zoom-param-close" class="zoom-close zoom-only" type="button" aria-label="关闭参数空间放大">✕</button>
+      <div class="zoom-bar zoom-only">
+        <button id="zoom-param-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
+        <button id="zoom-param-step" class="icon-btn" type="button" aria-label="单步">单步</button>
+        <button id="zoom-param-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
+        <span id="zoom-param-readout" class="zoom-readout">k=0.000 · b=0.000 · J=9.981</span>
       </div>
-      <aside class="tip"><b>怎么读这张图：</b>颜色越靠内、J 越低。橙箭头指最陡上坡，绿箭头是这一步实际走的方向——两者正好相反。梯度接近 0 时，箭头消失、点停住。想看立体效果，可以打开「三维粒子实验」。</aside>
     </section>
-  </div>
 
-  <!-- ================= 控制台 ================= -->
-  <section id="controls" class="card controls" aria-label="控制台">
-    <div class="controls-head">
-      <h2>控制台</h2>
-      <span class="hint">所有读数都能用公式复算：J = 1/(2n)·Σe²</span>
+  </section>
+
+  <!-- ================= 读数带（两图下方） ================= -->
+  <section id="readouts" class="readouts readouts-main" aria-label="实时读数" aria-live="off">
+    <div class="readout"><span class="label">k（斜率）</span><span class="value" id="readout-k">0.000</span></div>
+    <div class="readout"><span class="label">b（截距）</span><span class="value" id="readout-b">0.000</span></div>
+    <div class="readout"><span class="label">J(k, b)</span><span class="value" id="readout-loss">9.981</span><span class="sub" id="readout-loss-sub">初始 9.981</span></div>
+    <div class="readout"><span class="label">MSE</span><span class="value" id="legend-mse">19.96</span><span class="sub">Σe² <b id="legend-sse">—</b></span></div>
+    <div class="readout"><span class="label">迭代</span><span class="value" id="readout-iter">0</span></div>
+    <div class="readout"><span class="label">∂J/∂k</span><span class="value small" id="readout-dk">—</span></div>
+    <div class="readout"><span class="label">∂J/∂b</span><span class="value small" id="readout-db">—</span></div>
+    <div class="readout wide"><span class="label">|∇J|</span><span class="value small" id="grad-norm">—</span><span class="sub mono" id="grad-vector">(—, —)</span></div>
+    <div class="readout wide"><span class="label">下一步 Δ(k, b)</span><span class="value small" id="grad-step">(—, —)</span></div>
+    <div class="readout"><span class="label">本步 ΔJ</span><span class="value small" id="readout-dj">—</span><span class="sub" id="readout-dj-note">尚未迭代</span></div>
+    <div class="readout"><span class="label">学习率 α</span><span class="value small" id="readout-alpha">0.1000</span></div>
+    <div class="readout status wide">
+      <span class="label">状态</span>
+      <span class="pill paused" id="status-pill" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
+      <span class="hint" id="status-hint" hidden></span>
     </div>
-    <div class="control-grid">
+  </section>
 
-      <div class="control">
-        <span class="control-label">播放控制</span>
-        <div class="btn-row">
-          <button id="btn-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
-          <button id="btn-step" class="icon-btn" type="button" aria-label="单步">单步</button>
-          <button id="btn-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
-        </div>
-        <span class="control-note">空格播放 / 暂停，S 单步，R 重置。</span>
+  <!-- ================= 控制条（整页底部） ================= -->
+  <section id="controls" class="controls card" aria-label="控制台">
+    <div class="toolbar">
+      <div class="tool-group tool-play">
+        <button id="btn-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
+        <button id="btn-step" class="icon-btn" type="button" aria-label="单步">单步</button>
+        <button id="btn-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
       </div>
 
-      <div class="control">
-        <label class="control-label" for="dataset-select">数据集</label>
+      <div class="tool-group">
+        <label class="tool-label" for="dataset-select">数据集</label>
         <div class="select-wrap">
           <select id="dataset-select" aria-describedby="dataset-note">
             <option value="clean">干净线性</option>
@@ -1174,55 +1649,46 @@ body.settings-open { overflow: hidden; }
           </select>
           <span class="chev" aria-hidden="true">▾</span>
         </div>
-        <span class="control-note" id="dataset-note">切换后回到本步起点 (k₀, b₀) 重新开始。</span>
+        <span class="control-note sr-only" id="dataset-note">切换后回到本步起点 (k₀, b₀) 重新开始。</span>
       </div>
 
-      <div class="control">
-        <div class="control-top">
-          <label class="control-label" for="alpha-slider">学习率 α</label>
-          <output id="alpha-value" for="alpha-slider">0.1000</output>
-        </div>
+      <div class="tool-group tool-alpha">
+        <label class="tool-label" for="alpha-slider">学习率 α</label>
         <input id="alpha-slider" type="range" min="0" max="1000" step="1" value="767" aria-valuetext="0.1000">
-        <div class="range-ticks" aria-hidden="true"><span>0.0005</span><span>0.05</span><span>0.5</span></div>
-        <span class="control-note">往左步子小、收敛慢；往右步子大，可能震荡或发散。</span>
+        <output id="alpha-value" for="alpha-slider">0.1000</output>
       </div>
 
-      <div class="control">
-        <span class="control-label" id="alpha-preset-label">α 场景</span>
-        <div class="chips" role="group" aria-labelledby="alpha-preset-label">
-          <button id="alpha-preset-tiny" class="chip" type="button" aria-pressed="false">太小 <span class="a">0.002</span></button>
-          <button id="alpha-preset-good" class="chip" type="button" aria-pressed="false">刚好 <span class="a">0.10</span></button>
-          <button id="alpha-preset-oscillate" class="chip" type="button" aria-pressed="false">太大·震荡 <span class="a">0.23</span></button>
-          <button id="alpha-preset-explode" class="chip" type="button" aria-pressed="false">过大·发散 <span class="a">0.30</span></button>
-        </div>
-        <span class="control-note">点一下立即重跑：四档都从 (0, 0) 出发、跑 200 步，方便横向比较。</span>
+      <div class="tool-group tool-presets" role="group" aria-labelledby="alpha-preset-label">
+        <span id="alpha-preset-label" class="tool-label">α 场景</span>
+        <button id="alpha-preset-tiny" class="chip" type="button" aria-pressed="false">太小 <span class="a">0.002</span></button>
+        <button id="alpha-preset-good" class="chip" type="button" aria-pressed="false">刚好 <span class="a">0.10</span></button>
+        <button id="alpha-preset-oscillate" class="chip" type="button" aria-pressed="false">太大·震荡 <span class="a">0.23</span></button>
+        <button id="alpha-preset-explode" class="chip" type="button" aria-pressed="false">过大·发散 <span class="a">0.30</span></button>
       </div>
 
-      <div class="control">
-        <div class="control-top">
-          <label class="control-label" for="speed-range">速度</label>
-          <output id="speed-value" for="speed-range">6 步/秒</output>
-        </div>
+      <div class="tool-group tool-speed">
+        <label class="tool-label" for="speed-range">速度</label>
         <input id="speed-range" type="range" min="1" max="20" step="1" value="6" aria-valuetext="6 步/秒">
-        <span class="control-note">只改动画快慢，不改变每一步算出来的数值。</span>
+        <output id="speed-value" for="speed-range">6 步/秒</output>
       </div>
 
-      <div class="control">
-        <span class="control-label">显示</span>
-        <div class="switches">
-          <label class="switch"><input id="toggle-residual" type="checkbox" checked><span class="track" aria-hidden="true"></span>残差平方块</label>
-          <label class="switch"><input id="toggle-trail" type="checkbox" checked><span class="track" aria-hidden="true"></span>下降轨迹</label>
-        </div>
-        <span class="control-note">E / T 也可以切换；残差竖线始终显示。</span>
+      <div class="tool-group tool-toggles">
+        <label class="switch"><input id="toggle-residual" type="checkbox" checked><span class="track" aria-hidden="true"></span>残差块</label>
+        <label class="switch"><input id="toggle-trail" type="checkbox" checked><span class="track" aria-hidden="true"></span>轨迹</label>
       </div>
 
+      <div class="tool-group tool-extra">
+        <button id="open-nc" class="chip" type="button" aria-haspopup="dialog">进阶：有坑的曲面</button>
+        <button id="open-particles" class="chip" type="button">⛰ 三维曲面</button>
+      </div>
     </div>
+    <p class="toolbar-hint">J(k,b) = 1/(2n)·Σe²，即 J = 1/(2n)·Σe² · MSE = 1/n·Σe² = 2J · 快捷键：空格播放 · S 单步 · R 重置 · 1–5 切步 · E/T 显示开关 · 双击图表放大</p>
   </section>
-
   </div>
 
-  <!-- ================= 进阶卡片 ================= -->
-  <section id="nc-panel" class="card nc" data-state="collapsed" aria-labelledby="nc-title">
+  <!-- ================= 进阶：有坑的曲面（模态层） ================= -->
+  <div id="nc-backdrop" class="modal-backdrop" hidden></div>
+  <section id="nc-panel" class="nc nc-modal" data-state="collapsed" hidden role="dialog" aria-modal="true" aria-labelledby="nc-title">
     <div class="nc-head">
       <div class="nc-glyph" aria-hidden="true">∿</div>
       <div class="nc-title">
@@ -1231,7 +1697,7 @@ body.settings-open { overflow: hidden; }
       </div>
       <span class="nc-badge">补充演示</span>
       <span class="nc-state" id="nc-summary">默认收起</span>
-      <button id="nc-toggle" class="nc-toggle" type="button" aria-expanded="false" aria-controls="nc-body">展开 <span aria-hidden="true">▾</span></button>
+      <button id="nc-toggle" class="nc-toggle" type="button" aria-expanded="false" aria-controls="nc-body">关闭</button>
     </div>
     <div id="nc-body" class="nc-body" hidden>
       <div class="nc-chart">
@@ -1260,23 +1726,6 @@ body.settings-open { overflow: hidden; }
     </div>
     <p class="nc-foot">补充演示，不是线性回归本身。线性回归的平方损失是凸的，只有一个最低点；换成有坑的曲面，才可能停在局部最优。</p>
   </section>
-
-  <!-- ================= 读数带 ================= -->
-  <section id="readouts" class="card readouts" aria-label="实时读数" aria-live="off">
-    <div class="readout"><span class="label">k（斜率）</span><span class="value" id="readout-k">0.000</span></div>
-    <div class="readout"><span class="label">b（截距）</span><span class="value" id="readout-b">0.000</span></div>
-    <div class="readout"><span class="label">J(k, b)</span><span class="value" id="readout-loss">9.981</span><span class="sub" id="readout-loss-sub">初始 9.981</span></div>
-    <div class="readout"><span class="label">迭代</span><span class="value" id="readout-iter">0</span></div>
-    <div class="readout"><span class="label">∂J/∂k</span><span class="value small" id="readout-dk">—</span></div>
-    <div class="readout"><span class="label">∂J/∂b</span><span class="value small" id="readout-db">—</span></div>
-    <div class="readout"><span class="label">学习率 α</span><span class="value small" id="readout-alpha">0.1000</span></div>
-    <div class="readout status">
-      <span class="label">状态</span>
-      <span class="pill paused" id="status-pill" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
-      <span class="hint" id="status-hint" hidden></span>
-    </div>
-  </section>
-  </div>
 
   <section id="particle-view" class="particle-view" aria-label="三维粒子实验" hidden>
     <div class="demo-layout">
@@ -1339,19 +1788,6 @@ body.settings-open { overflow: hidden; }
     </section>
   </section>
   </main>
-
-  <footer class="footer" id="teaching-footer">
-    <div class="keys">
-      <span><kbd>空格</kbd> 播放/暂停</span>
-      <span><kbd>S</kbd> 单步</span>
-      <span><kbd>R</kbd> 重置</span>
-      <span><kbd>1</kbd>–<kbd>5</kbd> 切步骤</span>
-      <span><kbd>[</kbd> / <kbd>]</kbd> 调 α</span>
-      <span><kbd>E</kbd> 残差块</span>
-      <span><kbd>T</kbd> 轨迹</span>
-    </div>
-    <p class="fine">公式口径：<b>J(k,b) = 1/(2n)·Σe²</b>，MSE = 1/n·Σe² = 2J；更新式 k ← k − α·∂J/∂k，b ← b − α·∂J/∂b。对应视频 <a href="https://www.bilibili.com/video/BV19f421Q7CL" target="_blank" rel="noreferrer">BV19f421Q7CL</a>。</p>
-  </footer>
 
 </div>
 
@@ -5336,7 +5772,9 @@ var LG_SETTINGS_CONTENT = (function () {
           { label: '五步教学', text: '残差、为什么平方、地形、一步更新、学习率，五步依次补上一个概念。' },
           { label: '非凸卡片', text: 'f(x) = x⁴/4 − x² + 0.3x，β = 0.1；深谷 x ≈ −1.484、浅谷 x ≈ 1.332，局部最优不等于全局最优。' },
           { label: '三维粒子', text: '多个起点同时出发，每步走 −η∇J，亮度对应该步的步长，能看出各起点的快慢。' },
-          { label: '拖动探索', text: '拖动直线改 k 与 b，或拖动参数点换起点，手动把损失地形走一遍。' }
+          { label: '拖动探索', text: '拖动直线改 k 与 b，或拖动参数点换起点，手动把损失地形走一遍。' },
+          { label: '快捷键与放大', text: '空格播放 / 暂停，S 单步，R 重置，1–5 切步，E / T 开关；双击图表或点「⤢ 放大」进入放大层，Esc 或 ✕ 退出。' },
+          { label: '公式口径', text: 'J(k,b) = 1/(2n)·Σe²，MSE = 1/n·Σe² = 2J；两者只差系数 2，读数区始终分开显示。' }
         ]
       }
     ]
@@ -5974,6 +6412,13 @@ if (typeof window !== 'undefined') {
 
   var HARD_LIMIT = 5000;
 
+  /** 三张主画布的逻辑尺寸；layoutCanvases() 按容器做 contain 缩放。 */
+  var CANVAS_SIZES = [
+    { id: 'data-canvas', w: 680, h: 380 },
+    { id: 'param-canvas', w: 560, h: 470 },
+    { id: 'slice-canvas', w: 680, h: 160 },
+  ];
+
   function $(id) { return document.getElementById(id); }
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
@@ -6023,6 +6468,24 @@ if (typeof window !== 'undefined') {
     plan: null,
     idx: 0,
     steps: 0,
+  };
+
+  /**
+   * 放大演示层：不复制 canvas、不重建视图，只给原卡片加 .is-zoomed 并用 CSS 放大。
+   * kind 为 'data' | 'param'；lastFocused 用于关闭后归还焦点。
+   */
+  var zoom = {
+    open: false,
+    kind: null,
+    lastFocused: null,
+  };
+  var zoomInerted = [];
+  var zoomTrapBound = false;
+
+  /** 双击 / 拖拽冲突判定：每张画布独立记录按下位置与最近一次拖拽时间。 */
+  var canvasTap = {
+    data: { down: false, dragged: false, startX: 0, startY: 0, suppressUntil: 0 },
+    param: { down: false, dragged: false, startX: 0, startY: 0, suppressUntil: 0 },
   };
 
   /* ------------------------------------------------------------------ *
@@ -6492,13 +6955,32 @@ if (typeof window !== 'undefined') {
     var busy = st === 'dragging' || st === 'loading';
     var dead = st === 'converged' || st === 'diverged';
 
-    var playBtn = $('btn-play');
-    playBtn.disabled = busy || dead;
-    playBtn.textContent = st === 'playing' ? '⏸ 暂停' : (st === 'converged' ? '✓ 已收敛' : st === 'diverged' ? '! 已发散' : '▶ 播放');
-    playBtn.setAttribute('aria-pressed', st === 'playing' ? 'true' : 'false');
+    var playText = st === 'playing' ? '⏸ 暂停' :
+      (st === 'converged' ? '✓ 已收敛' : st === 'diverged' ? '! 已发散' : '▶ 播放');
+    var playDisabled = busy || dead;
+    var playPressed = st === 'playing' ? 'true' : 'false';
 
-    $('btn-step').disabled = busy || st === 'playing' || dead;
-    $('btn-reset').disabled = busy;
+    // 主控制条与两个放大层的播放按钮保持完全一致（含文案 / disabled / aria-pressed）。
+    ['btn-play', 'zoom-data-play', 'zoom-param-play'].forEach(function (id) {
+      var playBtn = $(id);
+      if (!playBtn) return;
+      playBtn.disabled = playDisabled;
+      playBtn.textContent = playText;
+      playBtn.setAttribute('aria-pressed', playPressed);
+    });
+
+    var stepDisabled = busy || st === 'playing' || dead;
+    ['btn-step', 'zoom-data-step', 'zoom-param-step'].forEach(function (id) {
+      var stepBtn = $(id);
+      if (stepBtn) stepBtn.disabled = stepDisabled;
+    });
+
+    var resetDisabled = busy;
+    ['btn-reset', 'zoom-data-reset', 'zoom-param-reset'].forEach(function (id) {
+      var resetBtn = $(id);
+      if (resetBtn) resetBtn.disabled = resetDisabled;
+    });
+
     $('dataset-select').disabled = busy;
     $('alpha-slider').disabled = st === 'dragging';
 
@@ -6519,19 +7001,24 @@ if (typeof window !== 'undefined') {
     var g = gradNow();
     var iter = Math.max(0, state.history.length - 1);
     var norm = Math.hypot(g.dk, g.db);
-    var lastStep = $('param-last-step');
+
+    // 本步 ΔJ（读数带第 10 项）：方向口径与参数空间的上一步高亮一致。
+    var djEl = $('readout-dj');
+    var djNote = $('readout-dj-note');
     if (iter > 0) {
       var before = state.history[iter - 1].loss;
       var after = state.history[iter].loss;
       var trend = PV.lossDirection(before, after);
-      var change = trend === 'down' ? '下降 ' + F.fmtLoss(before - after) :
-        trend === 'up' ? '回升 ' + F.fmtLoss(after - before) :
+      var delta = after - before;
+      djEl.textContent = F.fmtSigned(delta, 4);
+      djEl.dataset.direction = trend;
+      djNote.textContent = trend === 'down' ? '下降' :
+        trend === 'up' ? '回升' :
         trend === 'flat' ? '持平' : '损失超出数值范围';
-      lastStep.dataset.direction = trend;
-      lastStep.textContent = '第 ' + iter + ' 次迭代 · J ' + F.fmtLoss(before) + ' → ' + F.fmtLoss(after) + ' · ' + change;
     } else {
-      lastStep.dataset.direction = 'idle';
-      lastStep.textContent = '尚未迭代 · 点「单步」查看这一步的损失变化。';
+      djEl.textContent = F.DASH;
+      djEl.dataset.direction = 'idle';
+      djNote.textContent = '尚未迭代';
     }
 
     $('readout-k').textContent = F.fmtCoord(state.k);
@@ -6565,6 +7052,13 @@ if (typeof window !== 'undefined') {
       F.fmtCoord(state.k) + '，b=' + F.fmtCoord(state.b) + '，J=' + F.fmtLoss(loss));
     $('param-canvas').setAttribute('aria-label', '参数空间三维曲面：当前点 (' + F.fmtCoord(state.k) + ', ' +
       F.fmtCoord(state.b) + ')，损失 ' + F.fmtLoss(loss) + '，轨迹 ' + iter + ' 步');
+
+    // 放大层读数：两图共用一行 k / b / J，只显示当前状态的数值快照。
+    var zoomReadout = 'k=' + F.fmtCoord(state.k) + ' · b=' + F.fmtCoord(state.b) + ' · J=' + F.fmtLoss(loss);
+    var dataZoomReadout = $('zoom-data-readout');
+    if (dataZoomReadout) dataZoomReadout.textContent = zoomReadout;
+    var paramZoomReadout = $('zoom-param-readout');
+    if (paramZoomReadout) paramZoomReadout.textContent = zoomReadout;
 
     syncControls();
   }
@@ -6638,20 +7132,61 @@ if (typeof window !== 'undefined') {
    * 绘制
    * ------------------------------------------------------------------ */
 
+  /**
+   * 让画布在最近的 .canvas-box 里做 contain 缩放：
+   * scale = min(boxW / logicalW, boxH / logicalH)，只改内联 CSS 尺寸，
+   * backing store 仍由 LG_CANVAS.fit 按 CSS 像素 × dpr 处理，逻辑坐标不变。
+   * 容器太小 / 隐藏时跳过；尺寸没变化不重复写，避免 ResizeObserver 抖动。
+   */
+  function layoutOneCanvas(canvasId, logicalW, logicalH) {
+    var canvas = $(canvasId);
+    if (!canvas || typeof canvas.closest !== 'function') return;
+    var box = canvas.closest('.canvas-box');
+    if (!box) return;
+    if (box.getClientRects().length === 0) return; // 容器隐藏
+    var boxW = box.clientWidth;
+    var boxH = box.clientHeight;
+    if (boxW < 4 || boxH < 4) return;
+
+    var scale = Math.min(boxW / logicalW, boxH / logicalH);
+    var width = Math.round(logicalW * scale);
+    var height = Math.round(logicalH * scale);
+    if (width < 4 || height < 4) return;
+
+    var nextW = width + 'px';
+    var nextH = height + 'px';
+    if (canvas.style.width === nextW && canvas.style.height === nextH) return;
+    canvas.style.width = nextW;
+    canvas.style.height = nextH;
+  }
+
+  function layoutCanvases() {
+    for (var i = 0; i < CANVAS_SIZES.length; i += 1) {
+      layoutOneCanvas(CANVAS_SIZES[i].id, CANVAS_SIZES[i].w, CANVAS_SIZES[i].h);
+    }
+  }
+
   function scheduleDraw() {
     dirty = true;
   }
 
   function draw() {
-    DV.draw($('data-canvas'), {
-      points: state.points,
-      view: state.view,
-      k: state.k,
-      b: state.b,
-      toggles: state.toggles,
-    });
-    PV.draw($('param-canvas'), state, window.performance.now());
-    SV.draw($('slice-canvas'), state);
+    // 放大时只画当前层需要的画布：数据层画数据 + L(k) 截面，参数层只画参数图。
+    var drawData = !zoom.open || zoom.kind === 'data';
+    var drawParam = !zoom.open || zoom.kind === 'param';
+    var drawSlice = !zoom.open || zoom.kind === 'data';
+
+    if (drawData) {
+      DV.draw($('data-canvas'), {
+        points: state.points,
+        view: state.view,
+        k: state.k,
+        b: state.b,
+        toggles: state.toggles,
+      });
+    }
+    if (drawParam) PV.draw($('param-canvas'), state, window.performance.now());
+    if (drawSlice) SV.draw($('slice-canvas'), state);
     if (nc.open) NV.draw($('nc-canvas'), nc);
   }
 
@@ -6807,6 +7342,217 @@ if (typeof window !== 'undefined') {
   }
 
   /* ------------------------------------------------------------------ *
+   * 放大演示层（数据空间 / 参数空间）
+   * ------------------------------------------------------------------ */
+
+  function zoomCardFor(kind) {
+    return kind === 'data' ? $('data-panel') : kind === 'param' ? $('param-panel') : null;
+  }
+
+  function zoomTriggerFor(kind) {
+    return kind === 'data' ? $('zoom-data') : kind === 'param' ? $('zoom-param') : null;
+  }
+
+  function zoomCloseFor(kind) {
+    return kind === 'data' ? $('zoom-data-close') : kind === 'param' ? $('zoom-param-close') : null;
+  }
+
+  function isNodeVisible(node) {
+    if (!node) return false;
+    if (typeof node.getClientRects === 'function' && node.getClientRects().length > 0) return true;
+    return node.offsetParent !== null;
+  }
+
+  function canFocus(node) {
+    return !!node && typeof node.focus === 'function' && node !== document.body &&
+      node !== document.documentElement && document.contains(node) && isNodeVisible(node);
+  }
+
+  /**
+   * 放大时把背景整体设为 inert；记录原本就 inert 的节点，关闭时按原样恢复。
+   * #open-particles 所在的工具条在 #controls 内，已被覆盖。
+   */
+  function setZoomInert(kind) {
+    zoomInerted = [];
+    var nodes = [
+      document.querySelector('.topbar'),
+      document.querySelector('.steps'),
+      $('readouts'),
+      $('controls'),
+      kind === 'data' ? $('param-panel') : $('data-panel'),
+    ];
+    for (var i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      if (!node) continue;
+      var wasInert = node.hasAttribute('inert');
+      if (!wasInert) node.setAttribute('inert', '');
+      zoomInerted.push({ node: node, wasInert: wasInert });
+    }
+  }
+
+  function clearZoomInert() {
+    for (var i = 0; i < zoomInerted.length; i += 1) {
+      var item = zoomInerted[i];
+      if (!item.wasInert) item.node.removeAttribute('inert');
+    }
+    zoomInerted = [];
+  }
+
+  /** 放大卡片内可 Tab 到的元素：画布 + 未禁用按钮（关闭、播放、单步、重置）。 */
+  function zoomFocusables() {
+    var card = zoomCardFor(zoom.kind);
+    if (!card || typeof card.querySelectorAll !== 'function') return [];
+    var nodes = card.querySelectorAll(
+      'button:not([disabled]), canvas, [tabindex]:not([tabindex="-1"])'
+    );
+    var list = [];
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (isNodeVisible(nodes[i])) list.push(nodes[i]);
+    }
+    return list;
+  }
+
+  function onZoomTrapKeydown(ev) {
+    if (!zoom.open || ev.key !== 'Tab') return;
+    var list = zoomFocusables();
+    if (!list.length) {
+      ev.preventDefault();
+      return;
+    }
+    var active = document.activeElement;
+    var first = list[0];
+    var last = list[list.length - 1];
+    var inside = list.indexOf(active) >= 0;
+    if (ev.shiftKey) {
+      if (!inside || active === first) {
+        ev.preventDefault();
+        last.focus();
+      }
+    } else if (!inside || active === last) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
+  function openZoom(kind) {
+    if (zoom.open || nc.open || (kind !== 'data' && kind !== 'param')) return;
+    var card = zoomCardFor(kind);
+    if (!card) return;
+    var trigger = zoomTriggerFor(kind);
+    var active = document.activeElement;
+    zoom.lastFocused = active && active !== document.body && active !== document.documentElement
+      ? active : null;
+    zoom.open = true;
+    zoom.kind = kind;
+
+    setZoomInert(kind);
+    card.classList.add('is-zoomed');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', kind === 'data' ? '数据空间放大演示' : '参数空间放大演示');
+    var backdrop = $('zoom-backdrop');
+    if (backdrop) backdrop.hidden = false;
+    document.body.classList.add('zoom-open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+
+    if (!zoomTrapBound) {
+      document.addEventListener('keydown', onZoomTrapKeydown);
+      zoomTrapBound = true;
+    }
+
+    announce(kind === 'data' ? '已放大数据空间图' : '已放大参数空间图');
+
+    // 等 CSS 的 is-zoomed 布局生效后再量画布容器；否则会沿用放大前的尺寸。
+    window.requestAnimationFrame(function () {
+      if (!zoom.open) return;
+      layoutCanvases();
+      scheduleDraw();
+      var closeBtn = zoomCloseFor(kind);
+      if (closeBtn) closeBtn.focus();
+    });
+  }
+
+  function closeZoom() {
+    if (!zoom.open) return;
+    var kind = zoom.kind;
+    var card = zoomCardFor(kind);
+    var trigger = zoomTriggerFor(kind);
+    var lastFocused = zoom.lastFocused;
+
+    if (card) {
+      card.classList.remove('is-zoomed');
+      card.removeAttribute('role');
+      card.removeAttribute('aria-modal');
+      card.removeAttribute('aria-label');
+    }
+    var backdrop = $('zoom-backdrop');
+    if (backdrop) backdrop.hidden = true;
+    document.body.classList.remove('zoom-open');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    if (zoomTrapBound) {
+      document.removeEventListener('keydown', onZoomTrapKeydown);
+      zoomTrapBound = false;
+    }
+    clearZoomInert();
+
+    zoom.open = false;
+    zoom.kind = null;
+    zoom.lastFocused = null;
+
+    if (canFocus(lastFocused) && card && card.contains(lastFocused)) lastFocused.focus();
+    else if (trigger) trigger.focus();
+
+    layoutCanvases();
+    scheduleDraw();
+    announce('已退出放大演示');
+  }
+
+  /* --- 双击 / 拖拽冲突：位移 > 6px 视为拖拽，其后 400ms 内的 dblclick 忽略 --- */
+
+  function onCanvasTapDown(kind, ev) {
+    var tap = canvasTap[kind];
+    tap.down = true;
+    tap.dragged = false;
+    tap.startX = ev.clientX;
+    tap.startY = ev.clientY;
+  }
+
+  function onCanvasTapMove(kind, ev) {
+    var tap = canvasTap[kind];
+    if (!tap.down || tap.dragged) return;
+    if (Math.hypot(ev.clientX - tap.startX, ev.clientY - tap.startY) > 6) tap.dragged = true;
+  }
+
+  function onCanvasTapUp(kind) {
+    var tap = canvasTap[kind];
+    if (!tap.down) return;
+    tap.down = false;
+    if (tap.dragged) tap.suppressUntil = window.performance.now() + 400;
+  }
+
+  function onCanvasDoubleClick(kind) {
+    var tap = canvasTap[kind];
+    if (window.performance.now() < tap.suppressUntil) return;
+    openZoom(kind);
+  }
+
+  function bindCanvasZoom(canvasId, kind) {
+    var canvas = $(canvasId);
+    if (!canvas) return;
+    canvas.addEventListener('pointerdown', function (ev) { onCanvasTapDown(kind, ev); });
+    canvas.addEventListener('pointermove', function (ev) { onCanvasTapMove(kind, ev); });
+    canvas.addEventListener('pointerup', function () { onCanvasTapUp(kind); });
+    canvas.addEventListener('pointercancel', function () { onCanvasTapUp(kind); });
+    canvas.addEventListener('dblclick', function () { onCanvasDoubleClick(kind); });
+    // canvas 聚焦时 Enter 打开对应放大层（方向键仍走 onDataKey / onParamKey）。
+    canvas.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      openZoom(kind);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
    * 进阶卡片
    * ------------------------------------------------------------------ */
 
@@ -6940,17 +7686,49 @@ if (typeof window !== 'undefined') {
     if (nc.status === 'limit') return '达到 200 步上限';
     if (nc.status === 'playing') return '下降中 x=' + F.fmtCoord(nc.x);
     if (nc.status === 'paused') return '已暂停 x=' + F.fmtCoord(nc.x);
-    if (!nc.started) return '默认收起';
+    if (!nc.started) return '点「进阶」打开';
     return '未开始 · 起点 ' + (nc.x0 === -2 ? '−2' : '0.4');
   }
 
+  /** 进阶模态打开时让背景 inert（设置层用 .app inert；这里不能包住模态自身）。 */
+  var ncInerted = [];
+
+  function setNCInert(on) {
+    if (on) {
+      ncInerted = [];
+      [document.querySelector('.topbar'), $('teaching-view')].forEach(function (node) {
+        if (!node) return;
+        var wasInert = node.hasAttribute('inert');
+        if (!wasInert) node.setAttribute('inert', '');
+        ncInerted.push({ node: node, wasInert: wasInert });
+      });
+      return;
+    }
+    for (var i = 0; i < ncInerted.length; i += 1) {
+      var item = ncInerted[i];
+      if (!item.wasInert) item.node.removeAttribute('inert');
+    }
+    ncInerted = [];
+  }
+
+  /** 进阶卡改为模态层：backdrop + hidden + body 锁滚动 + 焦点进入/归还。 */
   function setNCOpen(open) {
+    if (open && zoom.open) closeZoom();
     nc.open = open;
-    $('nc-panel').dataset.state = open ? 'expanded' : 'collapsed';
+    var panel = $('nc-panel');
+    var backdrop = $('nc-backdrop');
+    panel.hidden = !open;
+    panel.dataset.state = open ? 'expanded' : 'collapsed';
+    if (backdrop) backdrop.hidden = !open;
     $('nc-body').hidden = !open;
     $('nc-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
-    $('nc-toggle').innerHTML = open ? '收起 <span aria-hidden="true">▴</span>' : '展开 <span aria-hidden="true">▾</span>';
+    $('nc-toggle').textContent = '关闭';
+    document.body.classList.toggle('nc-open', open);
+    setNCInert(open);
+
     if (open) {
+      // 与设置层一致：打开模态时先停止主播放，避免背景在遮罩下继续跑。
+      pausePlayback();
       if (!nc.started) {
         nc.started = true;
         nc.x0 = 0.4;
@@ -6959,12 +7737,22 @@ if (typeof window !== 'undefined') {
         if (nc.status === 'playing') nc.status = 'paused';
         updateNC();
       }
-      announce('已展开进阶卡片：有坑的曲面');
+      announce('已打开进阶卡片：有坑的曲面');
+      window.requestAnimationFrame(function () {
+        if (!nc.open) return;
+        updateNC();
+        var toggle = $('nc-toggle');
+        if (toggle) toggle.focus();
+      });
     } else {
       if (nc.status === 'playing') nc.status = 'paused';
       updateNC();
-    }
-    scheduleDraw();
+      if (!zoom.open) {
+        var trigger = $('open-nc');
+        if (trigger) trigger.focus();
+      }
+      announce('已关闭进阶卡片');
+    }    scheduleDraw();
   }
 
   /* ------------------------------------------------------------------ *
@@ -7018,12 +7806,30 @@ if (typeof window !== 'undefined') {
     paramCanvas.addEventListener('pointercancel', onParamPointerUp);
     paramCanvas.addEventListener('keydown', onParamKey);
 
-    $('nc-toggle').addEventListener('click', function () { setNCOpen(!nc.open); });
-    // 整行可点：点在标题区也展开/收起；键盘操作由 #nc-toggle 承担（避免嵌套可交互元素）
-    document.querySelector('#nc-panel .nc-head').addEventListener('click', function (ev) {
-      if (ev.target.closest('#nc-toggle')) return;
-      setNCOpen(!nc.open);
+    // 放大入口：卡片按钮 / 画布双击 / 画布聚焦时 Enter（见 bindCanvasZoom）。
+    bindCanvasZoom('data-canvas', 'data');
+    bindCanvasZoom('param-canvas', 'param');
+    ['data', 'param'].forEach(function (kind) {
+      var trigger = $('zoom-' + kind);
+      if (trigger) trigger.addEventListener('click', function () { openZoom(kind); });
+      var closeBtn = $('zoom-' + kind + '-close');
+      if (closeBtn) closeBtn.addEventListener('click', closeZoom);
+      var playBtn = $('zoom-' + kind + '-play');
+      if (playBtn) playBtn.addEventListener('click', togglePlay);
+      var stepBtn = $('zoom-' + kind + '-step');
+      if (stepBtn) stepBtn.addEventListener('click', manualStep);
+      var resetBtn = $('zoom-' + kind + '-reset');
+      if (resetBtn) resetBtn.addEventListener('click', resetRun);
     });
+    var zoomBackdrop = $('zoom-backdrop');
+    if (zoomBackdrop) zoomBackdrop.addEventListener('click', closeZoom);
+
+    // 进阶卡：模态层，只能通过关闭按钮 / 遮罩 / Esc 退出。
+    $('nc-toggle').addEventListener('click', function () { setNCOpen(false); });
+    var openNc = $('open-nc');
+    if (openNc) openNc.addEventListener('click', function () { setNCOpen(true); });
+    var ncBackdrop = $('nc-backdrop');
+    if (ncBackdrop) ncBackdrop.addEventListener('click', function () { setNCOpen(false); });
     $('nc-start-left').addEventListener('click', function () { ncSetStart(-2); });
     $('nc-start-right').addEventListener('click', function () { ncSetStart(0.4); });
     $('nc-reset').addEventListener('click', function () { ncReset(); announce('非凸演示：已重置'); });
@@ -7041,7 +7847,10 @@ if (typeof window !== 'undefined') {
       }
     });
 
-    window.addEventListener('resize', debounce(function () { scheduleDraw(); }, 80));
+    window.addEventListener('resize', debounce(function () {
+      layoutCanvases();
+      scheduleDraw();
+    }, 80));
 
     if (typeof ResizeObserver !== 'undefined') {
       var ro = new ResizeObserver(function () { scheduleDraw(); });
@@ -7050,8 +7859,11 @@ if (typeof window !== 'undefined') {
       });
     }
 
+    // 设置层是覆盖整个 .app 的模态：打开时先退出放大层，避免 inert 冲突。
     document.addEventListener('lg:modal-change', function (ev) {
-      if (ev.detail && ev.detail.open) pausePlayback();
+      if (!ev.detail || !ev.detail.open) return;
+      if (zoom.open) closeZoom();
+      pausePlayback();
     });
   }
 
@@ -7078,6 +7890,8 @@ if (typeof window !== 'undefined') {
 
     function selectView(show3D) {
       if (show3D) {
+        if (zoom.open) closeZoom();
+        if (nc.open) setNCOpen(false);
         pausePlayback();
         if (nc.status === 'playing') {
           nc.status = 'paused';
@@ -7087,14 +7901,21 @@ if (typeof window !== 'undefined') {
       }
       lesson.hidden = show3D;
       scene.hidden = !show3D;
-      $('teaching-footer').hidden = show3D;
       $('topbar-status').hidden = show3D;
+      document.body.classList.toggle('view-3d', show3D);
+      document.body.classList.toggle('view-2d', !show3D);
       showLesson.setAttribute('aria-pressed', String(!show3D));
       showScene.setAttribute('aria-pressed', String(show3D));
       showLesson.classList.toggle('is-on', !show3D);
       showScene.classList.toggle('is-on', show3D);
       particleView.setVisible(show3D);
-      if (!show3D) scheduleDraw();
+      if (!show3D) {
+        // 回二维：等布局恢复后再按新容器尺寸 contain 画布。
+        window.requestAnimationFrame(function () {
+          layoutCanvases();
+          scheduleDraw();
+        });
+      }
     }
 
     showLesson.addEventListener('click', function () { selectView(false); });
@@ -7122,6 +7943,14 @@ if (typeof window !== 'undefined') {
     }
     if (key === 's' || key === 'S') { ev.preventDefault(); manualStep(); return; }
     if (key === 'r' || key === 'R') { ev.preventDefault(); resetRun(); return; }
+    // 全局 f：打开数据空间放大层（没有该按钮时保持无操作）。
+    if (key === 'f' || key === 'F') {
+      if ($('zoom-data')) {
+        ev.preventDefault();
+        openZoom('data');
+      }
+      return;
+    }
     if (key === 'e' || key === 'E') {
       ev.preventDefault();
       $('toggle-residual').checked = !state.toggles.residual;
@@ -7150,7 +7979,17 @@ if (typeof window !== 'undefined') {
       return;
     }
     if (key === 'Escape') {
-      if (drag) cancelDrag();
+      // 优先级：先取消拖动，再退出放大层，最后关闭进阶模态。
+      if (drag) {
+        ev.preventDefault();
+        cancelDrag();
+      } else if (zoom.open) {
+        ev.preventDefault();
+        closeZoom();
+      } else if (nc.open) {
+        ev.preventDefault();
+        setNCOpen(false);
+      }
       return;
     }
   }
@@ -7204,12 +8043,16 @@ if (typeof window !== 'undefined') {
     reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     state.reducedMotion = reducedMotion;
     document.title = P.title;
+    document.body.classList.add('view-2d');
     $('page-h1').textContent = P.h1;
     $('page-subtitle').textContent = P.subtitle;
 
     buildStepRail();
     loadDataset('clean');
     applyStep('step-1', { initial: true, noAutoplay: true });
+    // 首帧前按单屏布局的容器尺寸做 contain，避免画布先按旧比例出现再跳。
+    layoutCanvases();
+    scheduleDraw();
 
     syncSpeedInput();
     syncToggleInputs();

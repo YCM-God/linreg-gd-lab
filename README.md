@@ -1,22 +1,27 @@
 # 线性回归 · 梯度下降实验台
 
 一个**无构建、无依赖、纯前端单页**的「线性回归 + 梯度下降」可交互展示器。
-顶部切换两种视图，两种视图的演示控件都在**图的右侧**：
+顶部切换两种视图：二维教学是**单屏双图**（左数据 / 右参数，各占 50%、等高），
+三维粒子实验保持原来的「三维图 + 右侧控制台」结构：
 
-- **二维教学**：数据空间（散点 + 拟合直线 + 残差/平方块）+ 参数空间（等高线 + 当前点 + 轨迹 + 梯度箭头）
-  + `L(k)` 截面 + 五步教学 + 默认收起的「有坑的曲面」进阶卡片；
+- **二维教学**：单屏双图——数据空间（散点 + 拟合直线 + 残差/平方块）与参数空间（等高线 + 当前点 + 轨迹 + 梯度箭头）
+  左右各占一半；读数集中在两图下方的读数带；图表默认缩略显示，双击图表或点「⤢ 放大」进入放大演示层
+  （只保留大图 + 播放/单步/重置 + 关闭 + 一行 k,b,J；数据放大层另含 `L(k)` 截面）；
+  五步教学；控制条按钮打开的「有坑的曲面」进阶模态；页脚已删除，公式与快捷键说明在设置层；
 - **三维粒子实验**：带 k / b / J 空间坐标系的白色扁圆网格，黄色粒子沿真实损失曲面下降；
   单粒子 / 多粒子（120 颗），亮度随每步位移变化。
 
 对应视频：B 站 **BV19f421Q7CL**《不至于吧，梯度下降简单得有点离谱了啊！》（有趣的理工男，13:58）。
-文案与数值口径来自 `content/COPY.md`、`data/presets.json`、`docs/ALGORITHM.md`；交互与视觉按 `docs/DESIGN.md` 实现。
+文案与数值口径来自 `content/COPY.md`、`data/presets.json`、`docs/ALGORITHM.md`；交互与视觉按 `docs/DESIGN.md` 实现；
+二维单屏与放大层的新契约见 `docs/superpowers/specs/2026-12-08-two-chart-single-screen-design.md`。
 
 ---
 
 ## 1. 打开方式
 
-**推荐：直接双击 `index.html`。** 打开后默认是二维教学，点顶部的「三维粒子实验」切到三维视图；
-`index.html#particles` 可以直接打开三维视图。旧的 `particles.html` 会自动跳转过去。
+**推荐：直接双击 `index.html`。** 打开后默认是二维教学的单屏布局（≥1024×768 时一屏放下、页面不滚动）；
+点顶部的「三维粒子实验」切到三维视图；`index.html#particles` 可以直接打开三维视图。
+旧的 `particles.html` 会自动跳转过去。
 
 本项目按 `file://` 场景专门做了适配（见第 3 节的 `kernel.js` 说明），
 Edge / Chrome 双击打开即可运行，不联网、不装依赖、不需要构建，控制台无报错。
@@ -29,17 +34,18 @@ python -m http.server 8000
 # 然后访问 http://localhost:8000/
 ```
 
-> 已实测：Windows 11 + Edge（headless 1280 / 900 / 640 三档宽度）无控制台错误、无横向滚动条。
+> 旧版二维布局曾在 Windows 11 + Edge（headless）下实测无控制台错误、无横向滚动条；
+> 本轮单屏布局的验收项见第 11 节（由 `tests/smoke.mjs` 覆盖）。
 
 ## 2. 目录结构
 
 ```
-index.html                 # 页面骨架：二维教学 + 三维粒子实验 + 设置玻璃层
+index.html                 # 页面骨架：二维单屏双图 + 放大层 + 三维粒子实验 + 设置玻璃层
 linreg-gd-lab-standalone.html  # 单文件版：内联全部 CSS/JS，双击即可运行（由 tools 生成）
 particles.html             # 旧入口，自动跳回 index.html#particles
 src/
-  app.js                   # 状态机、控件绑定、播放循环、rAF 重绘（无构建经典脚本）
-  styles.css               # 深色主题 token、布局、断点、reduced-motion + 设置玻璃层样式
+  app.js                   # 状态机、缩放层/模态层状态、控件绑定、播放循环、rAF 重绘（无构建经典脚本）
+  styles.css               # 深色主题 token、单屏布局、断点、reduced-motion + 设置玻璃层样式
   ui/
     kernel.js              # ← 由 src/lib 机械转写（见第 3 节），运行时数值内核
     presets.js             # ← 由 data/presets.json 转出（无 fetch）
@@ -47,21 +53,25 @@ src/
     canvas.js              # 高分屏适配、坐标换算、圆角矩形、箭头、文本
     dataView.js            # 数据空间 Canvas（散点 / 直线 / 残差 / 拖拽命中）
     paramView.js           # 参数空间 Canvas（等高线缓存 / 轨迹 / 梯度 / 一步箭头 / 单步高亮）
+    sliceView.js           # L(k) 截面（只在数据图放大层显示）
+    nonconvex.js           # 进阶演示的纯函数 f / df / runLocal（不碰 DOM，可被测试 import）
+    nonconvexView.js       # 进阶演示 Canvas
     projection.js          # 3D 投影纯数学（正/反投影、相机钳制；独立页与 Node 测试共用）
     particleModel.js       # 独立页的纯函数：椭圆网格 / 种子 / 单步 / 亮度 / 状态
     particlePage.js        # 三维视图的画布、空间坐标系、动画与控件
     settingsContent.js     # ← 设置层内容数据：线性回归 / 梯度下降 / 本演示器（纯数据）
     settings.js            # ← 设置玻璃层：清晰度映射、渲染、打开/关闭、焦点与持久化
   particles.css            # 三维视图样式（作用域 .particle-view）
-    sliceView.js           # L(k) 截面
-    nonconvex.js           # 进阶演示的纯函数 f / df / runLocal（不碰 DOM，可被测试 import）
-    nonconvexView.js       # 进阶演示 Canvas
 src/lib/                   # 数学内核（t1 产出，本任务未改动）
 tools/
   build-standalone.mjs     # 生成单文件版（内联 CSS 与 15 个经典脚本）
 data/presets.json          # 数据集 / α 场景 / 五步脚本（t3 产出）
 content/  docs/  mockup/   # 文案、规格、设计稿（只读参考）
 ```
+
+二维单屏与放大层由 `index.html` 的 `#chart-stage` / `.chart-card` / `.zoom-only` 骨架、
+`src/styles.css` 的布局规则与 `src/app.js` 的缩放状态机实现；放大层复用同一块 canvas，不复制画布。
+`src/ui/settingsContent.js` 等纯数据 / 渲染文件保持原结构（本轮只给 `how-this-lab` 追加了两条 points）。
 
 ## 3. 为什么有 `src/ui/kernel.js`（重要，同源说明）
 
@@ -107,20 +117,27 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 |---|---|---|---|
 | 1 残差：一条线差在哪 | 0:00–4:05 | clean / 0.10 / (0,0) / drag / 数据 | 残差竖线与平方块；读数给 Σe² 与 MSE |
 | 2 为什么平方 | 4:05–6:00 | noisy / 0.10 / (0,0) / drag / 数据 | 平方让正负不抵消、放大偏差；平方块面积 = e² |
-| 3 把损失画成地形 | 6:00–7:30 | clean / 0.10 / (0,0) / pause / 参数 | 等高线 + 最低点 + `L(k)` 截面抛物线；立体版点顶部「三维粒子实验」 |
+| 3 把损失画成地形 | 6:00–7:30 | clean / 0.10 / (0,0) / pause / 参数 | 等高线 + 最低点；`L(k)` 截面抛物线在数据图放大层（双击数据图或点「⤢ 放大」）；立体版点顶部「三维粒子实验」 |
 | 4 梯度与一步下降 | 7:30–10:30 | clean / 0.10 / (0,0) / play / 参数 | ∇J 指向最陡上坡；−α∇J 是实际走的方向 |
 | 5 学习率与局部最优 | 10:00–13:30 | clean / 0.23 / (0,0) / play / 参数 | 震荡提示；正文澄清线性回归平方损失是凸的 |
 
 ## 6. 交互与快捷键
 
-- **拖动直线**（数据空间）：拖直线改 `b`；拖黄色手柄或按住 `Shift` 拖线改 `k`。
+- **拖动直线**（数据空间）：拖直线改 `b`；拖黄色手柄或按住 `Shift` 拖线改 `k`。缩略图和放大层里都能拖。
 - **更换起点**（参数空间）：直接拖动当前点，调整 `(k,b)`。
-- **观察单步**：空心标记是上一步，实心标记是本步落点。高亮线显示这一步的移动，图下方保留前后损失和变化量。
+- **观察单步**：空心标记是上一步，实心标记是本步落点，高亮线显示这一步的移动。两图下方的读数带显示
+  `k`、`b`、`J`、`MSE`、迭代、梯度、本步 `ΔJ` 与状态；放大层里只保留一行 `k,b,J`。
 - **切换视图**：顶部「二维教学 / 三维粒子实验」。切换时另一边会暂停，各自保留自己的进度。
-- **控制台**（两张视图都在图右侧）：数据集切换、α（η）对数滑块、4 档场景、播放/暂停、单步、重置、速度（1–20 步/秒）、显示开关。
+- **控制条（两图与读数带下方）**：数据集切换、α（η）对数滑块、4 档场景、播放/暂停、单步、重置、
+  速度（1–20 步/秒）、显示开关，以及「进阶：有坑的曲面」和「⛰ 三维曲面」两个按钮。
+- **放大演示层**：双击任一图表或点卡片右上角「⤢ 放大」进入；`Esc` 或「✕」关闭。放大层只保留大图、
+  播放 / 单步 / 重置、关闭按钮与一行 `k,b,J`；数据空间放大层下方还有 `L(k)` 截面。打开 / 关闭不重置
+  进度，播放中打开也会继续更新。
+- **进阶模态层**：控制条「进阶：有坑的曲面」按钮打开；`Esc`、关闭按钮或点遮罩退出。打开时主演示暂停。
 - **教学步骤 1–5**：一键套用该步的数据集、α、起点与高亮，并显示讲解。
 - **设置与原理**：点顶栏右侧「⚙ 设置」（或直接打开 `index.html#settings`）进入玻璃层；
-  拖动「玻璃清晰度」可调磨砂 ↔ 通透，`Esc` / 关闭按钮 / 点遮罩退出。详见第 12 节。
+  拖动「玻璃清晰度」可调磨砂 ↔ 通透，`Esc` / 关闭按钮 / 点遮罩退出。页脚已删除，
+  公式口径与快捷键说明可在设置层查看。详见第 12 节。
 
 | 按键 | 作用 |
 |---|---|
@@ -131,7 +148,9 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 | `[` / `]` | α ÷1.5 / ×1.5 |
 | `E` / `T` | 残差平方块 / 下降轨迹开关 |
 | `←/→`、`↑/↓` | 画布聚焦时微调 k / b（`Shift` 加大步长） |
-| `Esc` | 拖动中取消，回到按下前的 `(k,b)` |
+| `Esc` | 优先关闭放大层或进阶模态层；设置层打开时先关设置；都没有时取消拖动，回到按下前的 `(k,b)` |
+
+双击图表（或点「⤢ 放大」）进入对应图的放大层；放大层内快捷键照常可用，`Esc` 优先退出放大层。
 
 ## 7. 无障碍
 
@@ -139,6 +158,8 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 - 教学步骤使用 roving tabindex；`aria-current="step"` 标记当前步。
 - 状态 = 图标 + 文字（不只靠颜色）；图表关键元素都有文字标签。
 - `#live-region` 只播报步骤切换、播放/暂停、收敛、发散、数据集切换与每 6 步摘要。
+- 放大层 / 进阶模态打开时背景 `inert`、页面滚动锁定，焦点移到关闭按钮，关闭后归还给触发它的按钮或画布；
+  打开与关闭各通过 `#live-region` 播报一次。
 - `prefers-reduced-motion: reduce` 时关闭过渡动画与呼吸环。
 
 ## 8. 三维粒子实验（主页面内的第二个视图）
@@ -155,13 +176,15 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 
 ## 9. 进阶卡片：有坑的曲面（局部最优）
 
-对应视频 11:30–13:30，默认收起，**不是线性回归本身**：
+对应视频 11:30–13:30，由控制条「进阶：有坑的曲面」按钮打开的模态层（页面里不再默认占位），**不是线性回归本身**：
 
 - `f(x) = x⁴/4 − x² + 0.3x`，`f′(x) = x³ − 2x + 0.3`；
 - 学习率 `β = 0.1`（与主实验 α 独立），`|f′(x)| < 1e-4` 判收敛，上限 200 步，播放 6 步/秒；
 - 从 `−2` 出发停在深谷 `x ≈ −1.483968`（全局最优，15 步）；
 - 从 `0.4` 出发停在浅谷 `x ≈ 1.332221`（局部最优，34 步）；
 - 两个谷底梯度都约为 0，正好说明「梯度为 0 不一定是全局最低点」。
+
+模态层打开时主演示暂停、背景 `inert`；`Esc` / 关闭按钮 / 点遮罩退出，退出后非凸演示的进度保留。
 
 ## 10. 已知限制
 
@@ -170,14 +193,22 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 2. **`src/ui/kernel.js` 是转写副本**：受 `file://` 的 ES Module 限制而存在，
    改 `src/lib` 后必须同步重新生成，否则会出现代码漂移（README 第 3 节给了复核方法）。
 3. **非凸演示只有固定一维函数**，没有自定义函数 / 二维非凸曲面（DESIGN 明确不做）。
-4. **画布不支持缩放/平移**，移动端也没有双指手势；只做拖动。
+4. **画布不支持内容级缩放/平移**：放大层只是把同一块画布铺到全屏，坐标与比例不变；移动端也没有双指手势，只做拖动。
 5. **数据集固定 40 点**：绘图按批量路径实现（残差块一次 path、轨迹分段着色），
    500 点量级同样能保持流畅，但没有内置 500 点预设。
 6. **不做状态持久化 / 分享链接 / 导出图片**（超出本期范围）。
 7. 发散后当前点会飞出参数平面，图内只提示「当前点超出视野」，不自动缩放坐标轴（避免坐标跳动）。
 8. **三维视图与二维教学共用一个页面**：切走时三维动画暂停；两张图的进度互相独立，不共享 (k, b)。
+9. **单屏布局有最小视口要求**：二维教学只在 ≥1024×768 时保证单屏无滚动；更小视口允许纵向滚动，
+   <960px 宽或 <640px 高时两图上下堆叠。三维视图本身保持整页可滚动。
+10. **放大层与缩略图共用同一块 canvas**：打开 / 退出只切换布局类，不复制画布、不重新计算数据，
+    也不会重置 `k`、`b`、`J`、迭代与轨迹。
 
-## 11. 验证记录（2026-12-04）
+## 11. 验证记录（2026-12-04 历史 + 2026-12-08 重构）
+
+以下 2026-12-04 的记录是旧二维布局（控制台在图右侧、页脚在底部、页面可滚动）下的历史结果，原样保留；
+2026-12-08 设置层记录同样保留。旧布局描述不代表当前结构，当前结构见 §6 与
+`docs/superpowers/specs/2026-12-08-two-chart-single-screen-design.md`。
 
 - `node src/lib/selftest.mjs`：16/16 通过（数学内核自检，t1 产出）。
 - 头浏览器（Edge headless）实测：
@@ -197,6 +228,21 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
     0/64/100 的 CSS 变量、预设同步、刷新记忆、Esc/遮罩关闭、焦点归还、目录跳转、
     390px 无横向溢出、`#settings` 直达、无 console error 均实测通过。
 
+### 本轮重构（2026-12-08）实现说明
+
+- 二维教学改为单屏双图：`#chart-stage` 左右 1:1、等高；读数带 12 项移到两图下方；控制条移到页面底部。
+- 图表默认缩略显示；双击图表或点「⤢ 放大」进入放大层（数据层另含 `L(k)` 截面），`Esc` / ✕ 关闭；
+  打开 / 关闭复用同一块 canvas，不重置 `k`、`b`、`J`、迭代与轨迹。
+- 进阶卡改为控制条按钮打开的模态层；页脚删除，公式与快捷键说明进设置层。
+- 浏览器冒烟（2026-12-08，Edge headless）：`tests/smoke.mjs` **105/105 通过**——单屏无滚动
+  （1280×800 / 1440×900 / 1920×1080 / 1024×768）、两图 1:1 等高、读数带 12 项、双击或按钮进入
+  放大层（数据层含 `L(k)`，参数层没有）、打开/关闭不重置、播放中打开继续迭代、缩略图拖拽不误触发放大、
+  背景 `inert` 与焦点归还、三维与设置回归；截图见 `tests/artifacts/`。
+- 设置层：`tests/settings-smoke.mjs` 24/24（`index.html`）；单文件版重新生成后同样 24/24。
+- 其它自检：`node tests/*.test.mjs` 全部通过（static 8、settings 11、numerics 8、scenarios 6、
+  parity 6、projection 5、particle-model 7、nonconvex 5）；`python tests/check-screenshots.py` 9/9。
+- 单文件版：`node tools/build-standalone.mjs` 重新生成（约 289 KB），`#settings` 直达复验通过。
+
 ## 12. 设置与原理玻璃层（2026-12-08）
 
 顶栏右侧「⚙ 设置」打开的独立界面；实现契约见
@@ -210,15 +256,15 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
   三档预设「磨砂 18 / 标准 64 / 通透 100」；选择写入 `localStorage['lg.glassClarity.v1']`。
 - **内容三节**：线性回归（模型 / 残差 / 平方损失 / 凸性）、梯度下降（地形 / 梯度 / 更新式 /
   学习率 / 收敛）、本演示器如何运用这些原理（残差平方块、`L(k)` 截面、等高线、两个箭头、
-  下降轨迹、四档 α、五步教学、非凸卡、三维粒子、拖动探索）。
+  下降轨迹、四档 α、五步教学、非凸卡、三维粒子、拖动探索、快捷键与放大、公式口径）。
 - **交互与无障碍**：点击按钮或 `index.html#settings` 打开；`Esc`、关闭按钮、点遮罩关闭；
   打开时暂停主演示、`.app` 设 `inert`、锁页面滚动、焦点陷阱；关闭后焦点还给触发按钮；
   `role="dialog"` / `aria-modal="true"`，开关通过 `#live-region` 播报。
 - **文件**：`src/ui/settingsContent.js`（纯数据）、`src/ui/settings.js`
   （`window.LGUI.settings`，含纯函数 `clarityToVars`）；样式追加在 `src/styles.css` 末尾，
   脚本位于 `index.html` 的 `app.js` 之前（经典脚本，`file://` 可开）。
-- **验证**：`node tests/settings.test.mjs`（11 项）、`node tests/static.test.mjs`（8 项）、
-  `node tests/settings-smoke.mjs`（24 项，headless Edge），以及既有 `tests/smoke.mjs`
+- **验证（设置层交付时记录）**：`node tests/settings.test.mjs`（11 项）、`node tests/static.test.mjs`（8 项）、
+  `node tests/settings-smoke.mjs`（24 项，headless Edge），以及当时的 `tests/smoke.mjs`
   （66 项）全绿。截图：`docs/screenshots/settings-trigger-1280.png`、
   `settings-glass-1280.png`、`settings-glass-clear-1280.png`、`settings-glass-390.png`。
 - **交付文档**：`设置按钮设计说明.md`（项目根目录，含需求、视觉、内容、文件清单与验证结论）。
@@ -226,12 +272,15 @@ gradient / step / run / runDetailed / lossSurface / lossSlice` 做对拍，结�
 ## 13. 单文件版（2026-12-08）
 
 `linreg-gd-lab-standalone.html`：把 `index.html` 引用的 `styles.css`、`particles.css` 与
-15 个经典脚本内联成一个 HTML（约 259 KB），不依赖 `src/` 目录，双击即可离线运行；
+15 个经典脚本内联成一个 HTML（本轮重新生成后约 289 KB），不依赖 `src/` 目录，双击即可离线运行；
 二维教学、三维粒子实验、设置玻璃层全部保留。
 
 - 重新生成：`node tools/build-standalone.mjs`（改了 `index.html` / `src/` 之后执行）；
-- 验收：`tests/settings-smoke.mjs` 通过 `LG_PAGE_URL` 指向单文件版，24/24 通过；
+- 验收（2026-12-08 重建后）：`tests/settings-smoke.mjs` 用 `LG_PAGE_URL` 指向单文件版，24/24 通过；
+  二维单屏与放大层由 `tests/smoke.mjs`（index.html）105/105 覆盖；
   `#particles` 截图见 `docs/screenshots/standalone-particles-1280.png`；
+- 本轮二维单屏与放大层的改动落在 `index.html`、`src/styles.css`、`src/app.js`，
+  单文件版已重新生成；
 - 注意：单文件版是**生成物**，不要直接改它；以 `index.html` + `src/` 为准。
 
 ---

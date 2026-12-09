@@ -22,17 +22,21 @@ const presetsJs = loadClassic('src/ui/presets.js', 'LG_PRESETS');
 const REQUIRED_IDS = [
   // 布局 / 教学
   'page-h1', 'page-subtitle', 'step-rail', 'step-copy', 'step-tag', 'step-text',
-  'data-panel', 'param-panel', 'nc-panel', 'nc-body', 'controls', 'readouts',
+  'data-panel', 'param-panel', 'nc-panel', 'nc-body', 'controls', 'readouts', 'chart-stage',
+  // 放大演示层
+  'zoom-data', 'zoom-param', 'zoom-data-close', 'zoom-param-close',
+  'zoom-data-play', 'zoom-data-step', 'zoom-data-reset', 'zoom-param-play', 'zoom-param-step', 'zoom-param-reset',
+  'zoom-data-readout', 'zoom-param-readout', 'zoom-backdrop', 'nc-backdrop',
   // 画布
   'data-canvas', 'param-canvas', 'slice-canvas', 'nc-canvas',
   // 读数
   'readout-k', 'readout-b', 'readout-loss', 'readout-loss-sub', 'readout-iter',
-  'readout-dk', 'readout-db', 'readout-alpha', 'status-pill', 'status-hint',
-  'topbar-status', 'legend-sse', 'legend-mse', 'data-dim', 'param-dim',
+  'readout-dk', 'readout-db', 'readout-alpha', 'readout-dj', 'readout-dj-note',
+  'status-pill', 'status-hint', 'topbar-status', 'legend-sse', 'legend-mse', 'data-dim', 'param-dim',
   // 控制台
   'dataset-select', 'alpha-slider', 'alpha-value', 'speed-range', 'speed-value',
   'alpha-preset-tiny', 'alpha-preset-good', 'alpha-preset-oscillate', 'alpha-preset-explode',
-  'btn-play', 'btn-step', 'btn-reset', 'toggle-residual', 'toggle-trail',
+  'btn-play', 'btn-step', 'btn-reset', 'toggle-residual', 'toggle-trail', 'open-nc',
   // 梯度读数 / 截面
   'grad-vector', 'grad-norm', 'grad-step', 'slice-meta', 'slice-slope',
   // 进阶卡

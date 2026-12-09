@@ -21,6 +21,7 @@ EXPECTED = [
     "smoke-layout-1280.png",
     "smoke-layout-900.png",
     "smoke-layout-640.png",
+    "smoke-zoom-data-1280.png",
     "particles-single.png",
     "particles-multi.png",
 ]

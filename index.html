@@ -9,10 +9,10 @@
 <link rel="stylesheet" href="src/styles.css">
 <link rel="stylesheet" href="src/particles.css">
 </head>
-<body>
+<body class="view-2d">
 <a class="skip-link" href="#main">跳到主内容</a>
 
-<div class="app">
+<div class="app" id="app">
 
   <!-- ================= 顶栏 ================= -->
   <header class="topbar">
@@ -27,6 +27,10 @@
     <div class="meta">
       <a class="badge-link" href="https://www.bilibili.com/video/BV19f421Q7CL" target="_blank" rel="noreferrer">BV19f421Q7CL <span aria-hidden="true">↗</span></a>
       <span class="badge">纯前端 · 无构建</span>
+      <nav class="view-switch" aria-label="演示视图">
+        <button id="show-teaching" type="button" class="chip is-on" aria-controls="teaching-view" aria-pressed="true">二维教学</button>
+        <button id="show-particles" type="button" class="chip" aria-controls="particle-view" aria-pressed="false">三维粒子实验</button>
+      </nav>
       <span class="pill paused" id="topbar-status" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
       <button id="open-settings" class="settings-trigger" type="button"
               aria-haspopup="dialog" aria-controls="settings-view" aria-expanded="false"
@@ -38,12 +42,7 @@
   </header>
 
   <main id="main">
-  <nav class="view-switch" aria-label="演示视图">
-    <button id="show-teaching" type="button" class="chip is-on" aria-controls="teaching-view" aria-pressed="true">二维教学</button>
-    <button id="show-particles" type="button" class="chip" aria-controls="particle-view" aria-pressed="false">三维粒子实验</button>
-  </nav>
-
-  <div id="teaching-view">
+  <div id="teaching-view" class="teaching-view">
   <!-- ================= 教学步骤 ================= -->
   <section class="steps card" aria-labelledby="steps-title">
     <div class="steps-head">
@@ -63,98 +62,119 @@
     </div>
   </section>
 
-  <!-- ================= 双视图 ================= -->
-  <div class="demo-layout">
-  <div class="workspace">
+  <!-- ================= 双图演示区 ================= -->
+  <div id="zoom-backdrop" class="modal-backdrop" hidden></div>
+
+  <section id="chart-stage" class="chart-stage" aria-label="二维演示">
 
     <!-- 数据空间 -->
-    <section id="data-panel" class="card" data-highlight="true" aria-labelledby="data-title">
-      <div class="card-head">
+    <section id="data-panel" class="chart-card card" data-highlight="true" data-zoom="data" aria-labelledby="data-title">
+      <div class="card-head zoom-hide">
         <div class="title-group">
           <span class="zone-dot data" aria-hidden="true"></span>
           <h2 id="data-title">数据空间</h2>
           <span class="dim" id="data-dim">n=40 · 干净线性</span>
         </div>
         <div class="head-badges">
-          <span class="chip-badge" id="data-mode-badge">可拖动</span>
-          <span class="hl-badge">本步高亮</span>
+          <span class="chip-badge" id="data-mode-badge">残差平方块 · 开</span>
+          <button id="zoom-data" class="zoom-trigger" type="button" aria-label="放大数据空间图" aria-haspopup="dialog" aria-expanded="false" title="双击图表或点此放大">⤢ 放大</button>
         </div>
       </div>
       <div class="chart-wrap">
-        <canvas id="data-canvas" tabindex="0" role="img" aria-describedby="data-desc" aria-label="数据空间：散点与拟合直线"></canvas>
+        <div class="canvas-box"><canvas id="data-canvas" tabindex="0" role="img" aria-describedby="data-desc" aria-label="数据空间：散点与拟合直线"></canvas></div>
       </div>
       <p id="data-desc" class="sr-only">每个散点的竖直短线是残差 e = y − ŷ；方块面积等于 e²。拖动直线改截距 b，拖动手柄或按住 Shift 拖线改斜率 k；方向键可微调。</p>
-      <div id="data-legend" class="legend">
+      <div id="data-legend" class="legend zoom-hide">
         <span><span class="sw data" aria-hidden="true"></span>拟合直线</span>
         <span><span class="sw block" aria-hidden="true"></span>残差平方块（面积 = e²）</span>
-        <span class="num">Σe² <b id="legend-sse">—</b> · MSE <b id="legend-mse">—</b></span>
       </div>
 
-      <section id="slice-panel" class="slice" aria-labelledby="slice-title">
+      <!-- 只在数据空间放大层出现 -->
+      <section id="slice-panel" class="slice zoom-only" aria-labelledby="slice-title">
         <div class="slice-head">
           <h3 id="slice-title">L(k) 截面</h3>
           <span class="meta" id="slice-meta">固定 b = 0.050 · 只看 k</span>
           <span class="slope" id="slice-slope">∂J/∂k = —</span>
         </div>
-        <canvas id="slice-canvas" role="img" aria-label="L(k) 截面：固定 b 时损失随 k 变化的抛物线"></canvas>
+        <div class="canvas-box slice-box"><canvas id="slice-canvas" role="img" aria-label="L(k) 截面：固定 b 时损失随 k 变化的抛物线"></canvas></div>
       </section>
+
+      <button id="zoom-data-close" class="zoom-close zoom-only" type="button" aria-label="关闭数据空间放大">✕</button>
+      <div class="zoom-bar zoom-only">
+        <button id="zoom-data-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
+        <button id="zoom-data-step" class="icon-btn" type="button" aria-label="单步">单步</button>
+        <button id="zoom-data-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
+        <span id="zoom-data-readout" class="zoom-readout">k=0.000 · b=0.000 · J=9.981</span>
+      </div>
     </section>
 
     <!-- 参数空间 -->
-    <section id="param-panel" class="card" data-highlight="false" aria-labelledby="param-title">
-      <div class="card-head">
+    <section id="param-panel" class="chart-card card" data-highlight="false" data-zoom="param" aria-labelledby="param-title">
+      <div class="card-head zoom-hide">
         <div class="title-group">
           <span class="zone-dot param" aria-hidden="true"></span>
           <h2 id="param-title">参数空间</h2>
           <span class="dim" id="param-dim">k ∈ [0, 3] · b ∈ [−2, 3]</span>
         </div>
         <div class="head-badges">
-          <button type="button" class="chip" id="open-particles">查看三维损失曲面</button>
-          <span class="chip-badge" id="param-mode-badge">等高线 · J</span>
-          <span class="hl-badge">本步高亮</span>
+          <span class="chip-badge" id="param-mode-badge">轨迹 · 开</span>
+          <button id="zoom-param" class="zoom-trigger" type="button" aria-label="放大参数空间图" aria-haspopup="dialog" aria-expanded="false" title="双击图表或点此放大">⤢ 放大</button>
         </div>
       </div>
       <div class="chart-wrap">
-        <canvas id="param-canvas" tabindex="0" role="img" aria-describedby="param-desc" aria-label="参数空间：损失等高线与下降轨迹"></canvas>
+        <div class="canvas-box"><canvas id="param-canvas" tabindex="0" role="img" aria-describedby="param-desc" aria-label="参数空间：损失等高线与下降轨迹"></canvas></div>
       </div>
       <p id="param-desc" class="sr-only">每一圈等高线表示相同的损失 J；越靠里损失越低，空心环是最低点。橙色箭头指向最陡上坡，绿色箭头是这一步下降的方向。拖动当前点可以换一个起点。</p>
-      <div id="param-last-step" class="param-last-step" data-direction="idle">尚未迭代 · 点「单步」查看这一步的损失变化。</div>
-      <div id="param-legend" class="param-legend">
+      <div id="param-legend" class="legend legend-param zoom-hide">
         <span class="scale">J 低<span class="ramp" aria-hidden="true"></span>高</span>
         <span class="lg"><span class="dot current" aria-hidden="true"></span>当前点</span>
         <span class="lg"><span class="dot opt" aria-hidden="true"></span>最低点</span>
         <span class="lg"><span class="dash grad" aria-hidden="true"></span>∇J 上坡</span>
         <span class="lg"><span class="dash step" aria-hidden="true"></span>下一步预览</span>
       </div>
-      <div id="grad-summary" class="grad-summary">
-        <div class="row"><span>梯度 ∇J = (∂J/∂k, ∂J/∂b)</span><span class="mono" id="grad-vector">(—, —)</span></div>
-        <div class="row"><span>|∇J|</span><span class="mono" id="grad-norm">—</span></div>
-        <div class="row"><span>下一步 Δ(k, b) = −α∇J</span><span class="mono" id="grad-step">(—, —)</span></div>
+
+      <button id="zoom-param-close" class="zoom-close zoom-only" type="button" aria-label="关闭参数空间放大">✕</button>
+      <div class="zoom-bar zoom-only">
+        <button id="zoom-param-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
+        <button id="zoom-param-step" class="icon-btn" type="button" aria-label="单步">单步</button>
+        <button id="zoom-param-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
+        <span id="zoom-param-readout" class="zoom-readout">k=0.000 · b=0.000 · J=9.981</span>
       </div>
-      <aside class="tip"><b>怎么读这张图：</b>颜色越靠内、J 越低。橙箭头指最陡上坡，绿箭头是这一步实际走的方向——两者正好相反。梯度接近 0 时，箭头消失、点停住。想看立体效果，可以打开「三维粒子实验」。</aside>
     </section>
-  </div>
 
-  <!-- ================= 控制台 ================= -->
-  <section id="controls" class="card controls" aria-label="控制台">
-    <div class="controls-head">
-      <h2>控制台</h2>
-      <span class="hint">所有读数都能用公式复算：J = 1/(2n)·Σe²</span>
+  </section>
+
+  <!-- ================= 读数带（两图下方） ================= -->
+  <section id="readouts" class="readouts readouts-main" aria-label="实时读数" aria-live="off">
+    <div class="readout"><span class="label">k（斜率）</span><span class="value" id="readout-k">0.000</span></div>
+    <div class="readout"><span class="label">b（截距）</span><span class="value" id="readout-b">0.000</span></div>
+    <div class="readout"><span class="label">J(k, b)</span><span class="value" id="readout-loss">9.981</span><span class="sub" id="readout-loss-sub">初始 9.981</span></div>
+    <div class="readout"><span class="label">MSE</span><span class="value" id="legend-mse">19.96</span><span class="sub">Σe² <b id="legend-sse">—</b></span></div>
+    <div class="readout"><span class="label">迭代</span><span class="value" id="readout-iter">0</span></div>
+    <div class="readout"><span class="label">∂J/∂k</span><span class="value small" id="readout-dk">—</span></div>
+    <div class="readout"><span class="label">∂J/∂b</span><span class="value small" id="readout-db">—</span></div>
+    <div class="readout wide"><span class="label">|∇J|</span><span class="value small" id="grad-norm">—</span><span class="sub mono" id="grad-vector">(—, —)</span></div>
+    <div class="readout wide"><span class="label">下一步 Δ(k, b)</span><span class="value small" id="grad-step">(—, —)</span></div>
+    <div class="readout"><span class="label">本步 ΔJ</span><span class="value small" id="readout-dj">—</span><span class="sub" id="readout-dj-note">尚未迭代</span></div>
+    <div class="readout"><span class="label">学习率 α</span><span class="value small" id="readout-alpha">0.1000</span></div>
+    <div class="readout status wide">
+      <span class="label">状态</span>
+      <span class="pill paused" id="status-pill" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
+      <span class="hint" id="status-hint" hidden></span>
     </div>
-    <div class="control-grid">
+  </section>
 
-      <div class="control">
-        <span class="control-label">播放控制</span>
-        <div class="btn-row">
-          <button id="btn-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
-          <button id="btn-step" class="icon-btn" type="button" aria-label="单步">单步</button>
-          <button id="btn-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
-        </div>
-        <span class="control-note">空格播放 / 暂停，S 单步，R 重置。</span>
+  <!-- ================= 控制条（整页底部） ================= -->
+  <section id="controls" class="controls card" aria-label="控制台">
+    <div class="toolbar">
+      <div class="tool-group tool-play">
+        <button id="btn-play" class="btn-primary" type="button" aria-pressed="false">▶ 播放</button>
+        <button id="btn-step" class="icon-btn" type="button" aria-label="单步">单步</button>
+        <button id="btn-reset" class="icon-btn" type="button" aria-label="重置">重置</button>
       </div>
 
-      <div class="control">
-        <label class="control-label" for="dataset-select">数据集</label>
+      <div class="tool-group">
+        <label class="tool-label" for="dataset-select">数据集</label>
         <div class="select-wrap">
           <select id="dataset-select" aria-describedby="dataset-note">
             <option value="clean">干净线性</option>
@@ -164,55 +184,46 @@
           </select>
           <span class="chev" aria-hidden="true">▾</span>
         </div>
-        <span class="control-note" id="dataset-note">切换后回到本步起点 (k₀, b₀) 重新开始。</span>
+        <span class="control-note sr-only" id="dataset-note">切换后回到本步起点 (k₀, b₀) 重新开始。</span>
       </div>
 
-      <div class="control">
-        <div class="control-top">
-          <label class="control-label" for="alpha-slider">学习率 α</label>
-          <output id="alpha-value" for="alpha-slider">0.1000</output>
-        </div>
+      <div class="tool-group tool-alpha">
+        <label class="tool-label" for="alpha-slider">学习率 α</label>
         <input id="alpha-slider" type="range" min="0" max="1000" step="1" value="767" aria-valuetext="0.1000">
-        <div class="range-ticks" aria-hidden="true"><span>0.0005</span><span>0.05</span><span>0.5</span></div>
-        <span class="control-note">往左步子小、收敛慢；往右步子大，可能震荡或发散。</span>
+        <output id="alpha-value" for="alpha-slider">0.1000</output>
       </div>
 
-      <div class="control">
-        <span class="control-label" id="alpha-preset-label">α 场景</span>
-        <div class="chips" role="group" aria-labelledby="alpha-preset-label">
-          <button id="alpha-preset-tiny" class="chip" type="button" aria-pressed="false">太小 <span class="a">0.002</span></button>
-          <button id="alpha-preset-good" class="chip" type="button" aria-pressed="false">刚好 <span class="a">0.10</span></button>
-          <button id="alpha-preset-oscillate" class="chip" type="button" aria-pressed="false">太大·震荡 <span class="a">0.23</span></button>
-          <button id="alpha-preset-explode" class="chip" type="button" aria-pressed="false">过大·发散 <span class="a">0.30</span></button>
-        </div>
-        <span class="control-note">点一下立即重跑：四档都从 (0, 0) 出发、跑 200 步，方便横向比较。</span>
+      <div class="tool-group tool-presets" role="group" aria-labelledby="alpha-preset-label">
+        <span id="alpha-preset-label" class="tool-label">α 场景</span>
+        <button id="alpha-preset-tiny" class="chip" type="button" aria-pressed="false">太小 <span class="a">0.002</span></button>
+        <button id="alpha-preset-good" class="chip" type="button" aria-pressed="false">刚好 <span class="a">0.10</span></button>
+        <button id="alpha-preset-oscillate" class="chip" type="button" aria-pressed="false">太大·震荡 <span class="a">0.23</span></button>
+        <button id="alpha-preset-explode" class="chip" type="button" aria-pressed="false">过大·发散 <span class="a">0.30</span></button>
       </div>
 
-      <div class="control">
-        <div class="control-top">
-          <label class="control-label" for="speed-range">速度</label>
-          <output id="speed-value" for="speed-range">6 步/秒</output>
-        </div>
+      <div class="tool-group tool-speed">
+        <label class="tool-label" for="speed-range">速度</label>
         <input id="speed-range" type="range" min="1" max="20" step="1" value="6" aria-valuetext="6 步/秒">
-        <span class="control-note">只改动画快慢，不改变每一步算出来的数值。</span>
+        <output id="speed-value" for="speed-range">6 步/秒</output>
       </div>
 
-      <div class="control">
-        <span class="control-label">显示</span>
-        <div class="switches">
-          <label class="switch"><input id="toggle-residual" type="checkbox" checked><span class="track" aria-hidden="true"></span>残差平方块</label>
-          <label class="switch"><input id="toggle-trail" type="checkbox" checked><span class="track" aria-hidden="true"></span>下降轨迹</label>
-        </div>
-        <span class="control-note">E / T 也可以切换；残差竖线始终显示。</span>
+      <div class="tool-group tool-toggles">
+        <label class="switch"><input id="toggle-residual" type="checkbox" checked><span class="track" aria-hidden="true"></span>残差块</label>
+        <label class="switch"><input id="toggle-trail" type="checkbox" checked><span class="track" aria-hidden="true"></span>轨迹</label>
       </div>
 
+      <div class="tool-group tool-extra">
+        <button id="open-nc" class="chip" type="button" aria-haspopup="dialog">进阶：有坑的曲面</button>
+        <button id="open-particles" class="chip" type="button">⛰ 三维曲面</button>
+      </div>
     </div>
+    <p class="toolbar-hint">J(k,b) = 1/(2n)·Σe²，即 J = 1/(2n)·Σe² · MSE = 1/n·Σe² = 2J · 快捷键：空格播放 · S 单步 · R 重置 · 1–5 切步 · E/T 显示开关 · 双击图表放大</p>
   </section>
-
   </div>
 
-  <!-- ================= 进阶卡片 ================= -->
-  <section id="nc-panel" class="card nc" data-state="collapsed" aria-labelledby="nc-title">
+  <!-- ================= 进阶：有坑的曲面（模态层） ================= -->
+  <div id="nc-backdrop" class="modal-backdrop" hidden></div>
+  <section id="nc-panel" class="nc nc-modal" data-state="collapsed" hidden role="dialog" aria-modal="true" aria-labelledby="nc-title">
     <div class="nc-head">
       <div class="nc-glyph" aria-hidden="true">∿</div>
       <div class="nc-title">
@@ -221,7 +232,7 @@
       </div>
       <span class="nc-badge">补充演示</span>
       <span class="nc-state" id="nc-summary">默认收起</span>
-      <button id="nc-toggle" class="nc-toggle" type="button" aria-expanded="false" aria-controls="nc-body">展开 <span aria-hidden="true">▾</span></button>
+      <button id="nc-toggle" class="nc-toggle" type="button" aria-expanded="false" aria-controls="nc-body">关闭</button>
     </div>
     <div id="nc-body" class="nc-body" hidden>
       <div class="nc-chart">
@@ -250,23 +261,6 @@
     </div>
     <p class="nc-foot">补充演示，不是线性回归本身。线性回归的平方损失是凸的，只有一个最低点；换成有坑的曲面，才可能停在局部最优。</p>
   </section>
-
-  <!-- ================= 读数带 ================= -->
-  <section id="readouts" class="card readouts" aria-label="实时读数" aria-live="off">
-    <div class="readout"><span class="label">k（斜率）</span><span class="value" id="readout-k">0.000</span></div>
-    <div class="readout"><span class="label">b（截距）</span><span class="value" id="readout-b">0.000</span></div>
-    <div class="readout"><span class="label">J(k, b)</span><span class="value" id="readout-loss">9.981</span><span class="sub" id="readout-loss-sub">初始 9.981</span></div>
-    <div class="readout"><span class="label">迭代</span><span class="value" id="readout-iter">0</span></div>
-    <div class="readout"><span class="label">∂J/∂k</span><span class="value small" id="readout-dk">—</span></div>
-    <div class="readout"><span class="label">∂J/∂b</span><span class="value small" id="readout-db">—</span></div>
-    <div class="readout"><span class="label">学习率 α</span><span class="value small" id="readout-alpha">0.1000</span></div>
-    <div class="readout status">
-      <span class="label">状态</span>
-      <span class="pill paused" id="status-pill" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">已暂停</span></span>
-      <span class="hint" id="status-hint" hidden></span>
-    </div>
-  </section>
-  </div>
 
   <section id="particle-view" class="particle-view" aria-label="三维粒子实验" hidden>
     <div class="demo-layout">
@@ -329,19 +323,6 @@
     </section>
   </section>
   </main>
-
-  <footer class="footer" id="teaching-footer">
-    <div class="keys">
-      <span><kbd>空格</kbd> 播放/暂停</span>
-      <span><kbd>S</kbd> 单步</span>
-      <span><kbd>R</kbd> 重置</span>
-      <span><kbd>1</kbd>–<kbd>5</kbd> 切步骤</span>
-      <span><kbd>[</kbd> / <kbd>]</kbd> 调 α</span>
-      <span><kbd>E</kbd> 残差块</span>
-      <span><kbd>T</kbd> 轨迹</span>
-    </div>
-    <p class="fine">公式口径：<b>J(k,b) = 1/(2n)·Σe²</b>，MSE = 1/n·Σe² = 2J；更新式 k ← k − α·∂J/∂k，b ← b − α·∂J/∂b。对应视频 <a href="https://www.bilibili.com/video/BV19f421Q7CL" target="_blank" rel="noreferrer">BV19f421Q7CL</a>。</p>
-  </footer>
 
 </div>
 
