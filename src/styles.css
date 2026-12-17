@@ -1293,15 +1293,117 @@ body.zoom-open #toast { z-index: 80; }
   color: var(--text-1);
 }
 
-/* ---------- 清晰度控制条 ---------- */
+/* ---------- 玻璃外观调节（可收放） ---------- */
 .settings-glass-control {
   flex: 0 0 auto;
   margin: 14px 26px 0;
-  padding: 14px 16px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, .07);
   background: rgba(var(--glass-scrim-rgb), var(--glass-scrim, .61));
   transition: background-color .18s ease-out;
+}
+.settings-glass-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 13px 11px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s ease-out;
+}
+.settings-glass-toggle:hover { background: rgba(255, 255, 255, .045); }
+.settings-glass-toggle:focus-visible { outline: 2px solid var(--glass-accent-bright); outline-offset: -3px; border-radius: 14px; }
+.settings-glass-toggle-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.settings-glass-toggle-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--glass-accent-rgb), .34);
+  background: rgba(var(--glass-accent-rgb), .11);
+  color: var(--glass-accent-bright);
+  font: 600 18px/1 var(--font-ui);
+  text-shadow: 0 0 12px rgba(var(--glass-glow-a-rgb), .48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  transition: background .16s ease-out, box-shadow .18s ease-out;
+}
+.settings-glass-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.settings-glass-toggle-title { display: block; line-height: 1.25; }
+.settings-glass-toggle-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  font: 500 11px/1.35 var(--font-ui);
+  color: var(--text-2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+.settings-glass-sep { color: var(--text-3); }
+#glass-adjust-clarity { white-space: nowrap; }
+.settings-glass-summary-theme {
+  color: var(--glass-accent-bright);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .18s ease-out;
+}
+.settings-glass-toggle-action {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--glass-accent-bright);
+  font: 500 11.5px/1 var(--font-ui);
+  white-space: nowrap;
+}
+.settings-glass-toggle-chevron {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--glass-accent-rgb), .28);
+  background: rgba(var(--glass-accent-rgb), .08);
+  color: inherit;
+  font: 600 15px/1 var(--font-ui);
+  transition: transform .2s cubic-bezier(.2, 0, 0, 1), background .16s ease-out;
+}
+.settings-glass-control.is-open .settings-glass-toggle {
+  background: linear-gradient(180deg, rgba(var(--glass-accent-rgb), .075), rgba(var(--glass-accent-rgb), .015));
+}
+.settings-glass-control.is-open .settings-glass-toggle-icon {
+  background: rgba(var(--glass-accent-rgb), .18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 0 16px -7px rgba(var(--glass-glow-a-rgb), .65);
+}
+.settings-glass-control.is-open .settings-glass-toggle-chevron { transform: rotate(180deg); }
+.settings-glass-panel {
+  padding: 13px 16px 14px;
+  border-top: 1px solid rgba(255, 255, 255, .065);
+  animation: settings-glass-panel-in .18s ease-out both;
+}
+@keyframes settings-glass-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 .settings-control-head {
   display: flex;
@@ -1930,7 +2032,14 @@ body.settings-open { overflow: hidden; }
   .settings-head h2 { font-size: 20px; }
   .settings-lede { font-size: 12px; }
   .settings-eyebrow { letter-spacing: .12em; }
-  .settings-glass-control { margin: 10px 16px 0; padding: 12px 12px; border-radius: 14px; }
+  .settings-glass-control { margin: 10px 16px 0; padding: 0; border-radius: 14px; }
+  .settings-glass-toggle { padding: 9px 10px 9px 11px; gap: 8px; border-radius: 14px; }
+  .settings-glass-toggle-main { gap: 9px; }
+  .settings-glass-toggle-icon { flex-basis: 28px; width: 28px; height: 28px; border-radius: 9px; font-size: 16px; }
+  .settings-glass-toggle-summary { font-size: 10.5px; gap: 1px 5px; }
+  .settings-glass-toggle-action { gap: 5px; font-size: 10.5px; }
+  .settings-glass-toggle-chevron { width: 22px; height: 22px; font-size: 13px; }
+  .settings-glass-panel { padding: 11px 12px 12px; }
   .settings-themes { gap: 6px; }
   .settings-theme { gap: 6px; padding: 0 8px 0 6px; }
   .settings-slider-row { gap: 8px; }

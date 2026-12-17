@@ -1311,15 +1311,117 @@ body.zoom-open #toast { z-index: 80; }
   color: var(--text-1);
 }
 
-/* ---------- 清晰度控制条 ---------- */
+/* ---------- 玻璃外观调节（可收放） ---------- */
 .settings-glass-control {
   flex: 0 0 auto;
   margin: 14px 26px 0;
-  padding: 14px 16px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, .07);
   background: rgba(var(--glass-scrim-rgb), var(--glass-scrim, .61));
   transition: background-color .18s ease-out;
+}
+.settings-glass-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 13px 11px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s ease-out;
+}
+.settings-glass-toggle:hover { background: rgba(255, 255, 255, .045); }
+.settings-glass-toggle:focus-visible { outline: 2px solid var(--glass-accent-bright); outline-offset: -3px; border-radius: 14px; }
+.settings-glass-toggle-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.settings-glass-toggle-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--glass-accent-rgb), .34);
+  background: rgba(var(--glass-accent-rgb), .11);
+  color: var(--glass-accent-bright);
+  font: 600 18px/1 var(--font-ui);
+  text-shadow: 0 0 12px rgba(var(--glass-glow-a-rgb), .48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  transition: background .16s ease-out, box-shadow .18s ease-out;
+}
+.settings-glass-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.settings-glass-toggle-title { display: block; line-height: 1.25; }
+.settings-glass-toggle-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  font: 500 11px/1.35 var(--font-ui);
+  color: var(--text-2);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+.settings-glass-sep { color: var(--text-3); }
+#glass-adjust-clarity { white-space: nowrap; }
+.settings-glass-summary-theme {
+  color: var(--glass-accent-bright);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .18s ease-out;
+}
+.settings-glass-toggle-action {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--glass-accent-bright);
+  font: 500 11.5px/1 var(--font-ui);
+  white-space: nowrap;
+}
+.settings-glass-toggle-chevron {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--glass-accent-rgb), .28);
+  background: rgba(var(--glass-accent-rgb), .08);
+  color: inherit;
+  font: 600 15px/1 var(--font-ui);
+  transition: transform .2s cubic-bezier(.2, 0, 0, 1), background .16s ease-out;
+}
+.settings-glass-control.is-open .settings-glass-toggle {
+  background: linear-gradient(180deg, rgba(var(--glass-accent-rgb), .075), rgba(var(--glass-accent-rgb), .015));
+}
+.settings-glass-control.is-open .settings-glass-toggle-icon {
+  background: rgba(var(--glass-accent-rgb), .18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 0 16px -7px rgba(var(--glass-glow-a-rgb), .65);
+}
+.settings-glass-control.is-open .settings-glass-toggle-chevron { transform: rotate(180deg); }
+.settings-glass-panel {
+  padding: 13px 16px 14px;
+  border-top: 1px solid rgba(255, 255, 255, .065);
+  animation: settings-glass-panel-in .18s ease-out both;
+}
+@keyframes settings-glass-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 .settings-control-head {
   display: flex;
@@ -1948,7 +2050,14 @@ body.settings-open { overflow: hidden; }
   .settings-head h2 { font-size: 20px; }
   .settings-lede { font-size: 12px; }
   .settings-eyebrow { letter-spacing: .12em; }
-  .settings-glass-control { margin: 10px 16px 0; padding: 12px 12px; border-radius: 14px; }
+  .settings-glass-control { margin: 10px 16px 0; padding: 0; border-radius: 14px; }
+  .settings-glass-toggle { padding: 9px 10px 9px 11px; gap: 8px; border-radius: 14px; }
+  .settings-glass-toggle-main { gap: 9px; }
+  .settings-glass-toggle-icon { flex-basis: 28px; width: 28px; height: 28px; border-radius: 9px; font-size: 16px; }
+  .settings-glass-toggle-summary { font-size: 10.5px; gap: 1px 5px; }
+  .settings-glass-toggle-action { gap: 5px; font-size: 10.5px; }
+  .settings-glass-toggle-chevron { width: 22px; height: 22px; font-size: 13px; }
+  .settings-glass-panel { padding: 11px 12px 12px; }
   .settings-themes { gap: 6px; }
   .settings-theme { gap: 6px; padding: 0 8px 0 6px; }
   .settings-slider-row { gap: 8px; }
@@ -2563,42 +2672,62 @@ html[data-page-theme="day"] .particle-view .measure { background: rgba(255, 255,
       </button>
     </header>
 
-    <section class="settings-glass-control" aria-labelledby="glass-clarity-label">
-      <div class="settings-control-head">
-        <label id="glass-clarity-label" class="settings-control-label" for="glass-clarity">玻璃清晰度</label>
-        <output id="glass-clarity-value" class="settings-control-value" for="glass-clarity">
-          <span id="glass-clarity-pct">64%</span><span id="glass-clarity-tier" class="settings-control-tier">标准</span>
-        </output>
-      </div>
-      <div class="settings-slider-row">
-        <span class="settings-end" aria-hidden="true">磨砂</span>
-        <div class="settings-slider-wrap">
-          <input id="glass-clarity" type="range" min="0" max="100" step="1" value="64"
-                 aria-valuetext="64%，标准玻璃">
-          <div class="settings-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
+    <section id="glass-adjust" class="settings-glass-control" aria-labelledby="glass-adjust-title">
+      <button type="button" class="settings-glass-toggle" id="glass-adjust-toggle"
+              aria-expanded="false" aria-controls="glass-adjust-panel">
+        <span class="settings-glass-toggle-main">
+          <span class="settings-glass-toggle-icon" aria-hidden="true">◐</span>
+          <span class="settings-glass-toggle-copy">
+            <span id="glass-adjust-title" class="settings-control-label settings-glass-toggle-title">玻璃外观</span>
+            <span class="settings-glass-toggle-summary">
+              <span id="glass-adjust-clarity">清晰度 64% · 标准玻璃</span>
+              <span class="settings-glass-sep" aria-hidden="true">·</span>
+              <span id="glass-adjust-theme" class="settings-glass-summary-theme">配色 深海蓝</span>
+            </span>
+          </span>
+        </span>
+        <span class="settings-glass-toggle-action">
+          <span id="glass-adjust-action">展开调节</span>
+          <span class="settings-glass-toggle-chevron" aria-hidden="true">⌄</span>
+        </span>
+      </button>
+      <div id="glass-adjust-panel" class="settings-glass-panel" hidden>
+        <div class="settings-control-head">
+          <label id="glass-clarity-label" class="settings-control-label" for="glass-clarity">玻璃清晰度</label>
+          <output id="glass-clarity-value" class="settings-control-value" for="glass-clarity">
+            <span id="glass-clarity-pct">64%</span><span id="glass-clarity-tier" class="settings-control-tier">标准</span>
+          </output>
         </div>
-        <span class="settings-end" aria-hidden="true">通透</span>
-      </div>
-      <div class="settings-presets" role="group" aria-label="清晰度预设">
-        <button type="button" class="settings-preset" id="glass-preset-frosted" data-clarity="18" aria-pressed="false"><span class="settings-preset-swatch" aria-hidden="true"></span>磨砂</button>
-        <button type="button" class="settings-preset" id="glass-preset-standard" data-clarity="64" aria-pressed="true"><span class="settings-preset-swatch" aria-hidden="true"></span>标准</button>
-        <button type="button" class="settings-preset" id="glass-preset-clear" data-clarity="100" aria-pressed="false"><span class="settings-preset-swatch" aria-hidden="true"></span>通透</button>
-        <button type="button" class="settings-reset" id="glass-clarity-reset" disabled>恢复默认</button>
-      </div>
-      <p class="settings-note">往左更磨砂：背景更模糊、底色更实；往右更通透：能看见背后的演示。内容区始终保有可读底衬。</p>
-      <div class="settings-color-block">
-        <div class="settings-color-head">
-          <span id="glass-color-label" class="settings-control-label">玻璃配色</span>
-          <span class="settings-color-current"><span id="glass-theme-name">深海蓝</span></span>
+        <div class="settings-slider-row">
+          <span class="settings-end" aria-hidden="true">磨砂</span>
+          <div class="settings-slider-wrap">
+            <input id="glass-clarity" type="range" min="0" max="100" step="1" value="64"
+                   aria-valuetext="64%，标准玻璃">
+            <div class="settings-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
+          </div>
+          <span class="settings-end" aria-hidden="true">通透</span>
         </div>
-        <div id="glass-themes" class="settings-themes" role="group" aria-labelledby="glass-color-label">
-          <button type="button" class="settings-theme is-on" id="glass-theme-abyss" data-glass-theme="abyss" aria-pressed="true" title="青蓝 × 紫罗兰"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">深海蓝</span></button>
-          <button type="button" class="settings-theme" id="glass-theme-mint" data-glass-theme="mint" aria-pressed="false" title="薄荷 × 翡翠"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">薄荷绿</span></button>
-          <button type="button" class="settings-theme" id="glass-theme-violet" data-glass-theme="violet" aria-pressed="false" title="紫罗兰 × 洋红"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">暮光紫</span></button>
-          <button type="button" class="settings-theme" id="glass-theme-rose" data-glass-theme="rose" aria-pressed="false" title="玫瑰 × 蜜桃"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">玫瑰粉</span></button>
-          <button type="button" class="settings-theme" id="glass-theme-amber" data-glass-theme="amber" aria-pressed="false" title="琥珀 × 暖橙"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">琥珀金</span></button>
+        <div class="settings-presets" role="group" aria-label="清晰度预设">
+          <button type="button" class="settings-preset" id="glass-preset-frosted" data-clarity="18" aria-pressed="false"><span class="settings-preset-swatch" aria-hidden="true"></span>磨砂</button>
+          <button type="button" class="settings-preset" id="glass-preset-standard" data-clarity="64" aria-pressed="true"><span class="settings-preset-swatch" aria-hidden="true"></span>标准</button>
+          <button type="button" class="settings-preset" id="glass-preset-clear" data-clarity="100" aria-pressed="false"><span class="settings-preset-swatch" aria-hidden="true"></span>通透</button>
+          <button type="button" class="settings-reset" id="glass-clarity-reset" disabled>恢复默认</button>
         </div>
-        <p class="settings-note">换一种玻璃色：底色、光晕和控件强调色一起变化；模糊、透光、细噪点与高光描边始终保留。</p>
+        <p class="settings-note">往左更磨砂：背景更模糊、底色更实；往右更通透：能看见背后的演示。内容区始终保有可读底衬。</p>
+        <div class="settings-color-block">
+          <div class="settings-color-head">
+            <span id="glass-color-label" class="settings-control-label">玻璃配色</span>
+            <span class="settings-color-current"><span id="glass-theme-name">深海蓝</span></span>
+          </div>
+          <div id="glass-themes" class="settings-themes" role="group" aria-labelledby="glass-color-label">
+            <button type="button" class="settings-theme is-on" id="glass-theme-abyss" data-glass-theme="abyss" aria-pressed="true" title="青蓝 × 紫罗兰"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">深海蓝</span></button>
+            <button type="button" class="settings-theme" id="glass-theme-mint" data-glass-theme="mint" aria-pressed="false" title="薄荷 × 翡翠"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">薄荷绿</span></button>
+            <button type="button" class="settings-theme" id="glass-theme-violet" data-glass-theme="violet" aria-pressed="false" title="紫罗兰 × 洋红"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">暮光紫</span></button>
+            <button type="button" class="settings-theme" id="glass-theme-rose" data-glass-theme="rose" aria-pressed="false" title="玫瑰 × 蜜桃"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">玫瑰粉</span></button>
+            <button type="button" class="settings-theme" id="glass-theme-amber" data-glass-theme="amber" aria-pressed="false" title="琥珀 × 暖橙"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">琥珀金</span></button>
+          </div>
+          <p class="settings-note">换一种玻璃色：底色、光晕和控件强调色一起变化；模糊、透光、细噪点与高光描边始终保留。</p>
+        </div>
       </div>
     </section>
 
@@ -6698,6 +6827,7 @@ if (typeof window !== 'undefined') {
  * 能力：
  * - 清晰度 0–100 → --glass-blur / --glass-tint / --glass-saturate / --glass-scrim / --glass-scrim-band；
  * - 五套玻璃配色 → --glass-surface-rgb / --glass-scrim-rgb / --glass-accent* / --glass-glow-*-rgb；
+ * - 玻璃外观调节区可收放：默认折叠为摘要条，展开后调清晰度 / 配色，把空间让给原理介绍；
  * - 三节内容渲染：公式上下标、关键词着色、SVG 示意图、「去看 →」定位按钮；
  * - 目录滚动联动（scroll-spy）、面板内快捷键（Esc / 1 2 3 / [ ]）；
  * - 打开 / 关闭、焦点陷阱、背景 inert、读屏播报、localStorage 记忆。
@@ -6776,6 +6906,7 @@ if (typeof window !== 'undefined') {
   var isOpenFlag = false;
   var clarity = DEFAULT_CLARITY;
   var theme = DEFAULT_THEME;
+  var glassAdjustOpen = false;
   var lastFocused = null;
   var keyBound = false;
   var chromeBound = false;
@@ -7033,6 +7164,7 @@ if (typeof window !== 'undefined') {
 
     var reset = $('glass-clarity-reset');
     if (reset) reset.disabled = vars.clarity === DEFAULT_CLARITY;
+    setText('glass-adjust-clarity', '清晰度 ' + vars.clarity + '% · ' + tierLabel(vars.clarity));
   }
 
   function setClarity(value, opts) {
@@ -7075,6 +7207,7 @@ if (typeof window !== 'undefined') {
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     setText('glass-theme-name', vars.label);
+    setText('glass-adjust-theme', '配色 ' + vars.label);
   }
 
   function setTheme(value, opts) {
@@ -7088,6 +7221,34 @@ if (typeof window !== 'undefined') {
 
   function getTheme() {
     return theme;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 玻璃外观调节区：可收放（默认收起，打开设置或重新打开时复位）
+   * ------------------------------------------------------------------ */
+
+  function applyGlassAdjustState() {
+    var panel = $('glass-adjust-panel');
+    var button = $('glass-adjust-toggle');
+    var section = $('glass-adjust');
+    if (panel) panel.hidden = !glassAdjustOpen;
+    if (button) button.setAttribute('aria-expanded', glassAdjustOpen ? 'true' : 'false');
+    if (section && section.classList) section.classList.toggle('is-open', glassAdjustOpen);
+    setText('glass-adjust-action', glassAdjustOpen ? '收起调节' : '展开调节');
+  }
+
+  function setGlassAdjustOpen(open) {
+    glassAdjustOpen = !!open;
+    applyGlassAdjustState();
+    return glassAdjustOpen;
+  }
+
+  function toggleGlassAdjust() {
+    return setGlassAdjustOpen(!glassAdjustOpen);
+  }
+
+  function isGlassAdjustOpen() {
+    return glassAdjustOpen;
   }
 
   function setDragging(on) {
@@ -7233,6 +7394,8 @@ if (typeof window !== 'undefined') {
 
     view.hidden = false;
     isOpenFlag = true;
+    // 每次打开设置都先收起调节区：摘要条让位给下面的原理介绍，需要时再展开。
+    setGlassAdjustOpen(false);
 
     var trigger = $('open-settings');
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
@@ -7982,6 +8145,14 @@ if (typeof window !== 'undefined') {
       })(closers[c]);
     }
 
+    var adjustToggle = $('glass-adjust-toggle');
+    if (adjustToggle) {
+      adjustToggle.addEventListener('click', function () {
+        var open = toggleGlassAdjust();
+        announce(open ? '已展开玻璃外观调节' : '已收起玻璃外观调节，返回设置与原理');
+      });
+    }
+
     var slider = $('glass-clarity');
     if (slider) {
       slider.addEventListener('input', function (ev) {
@@ -8046,6 +8217,7 @@ if (typeof window !== 'undefined') {
     renderContent();
     bindSpy();
     applyGrain();
+    setGlassAdjustOpen(false);
 
     if (typeof location !== 'undefined' && location.hash === '#settings') {
       // 让 app.js 先完成绑定（它会监听 lg:modal-change 以暂停播放）
@@ -8083,7 +8255,10 @@ if (typeof window !== 'undefined') {
     getClarity: getClarity,
     setClarity: setClarity,
     getTheme: getTheme,
-    setTheme: setTheme
+    setTheme: setTheme,
+    isGlassAdjustOpen: isGlassAdjustOpen,
+    setGlassAdjustOpen: setGlassAdjustOpen,
+    toggleGlassAdjust: toggleGlassAdjust
   };
 
   window.LGUI.settings = api;

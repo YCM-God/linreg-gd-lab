@@ -10,6 +10,7 @@
  * 能力：
  * - 清晰度 0–100 → --glass-blur / --glass-tint / --glass-saturate / --glass-scrim / --glass-scrim-band；
  * - 五套玻璃配色 → --glass-surface-rgb / --glass-scrim-rgb / --glass-accent* / --glass-glow-*-rgb；
+ * - 玻璃外观调节区可收放：默认折叠为摘要条，展开后调清晰度 / 配色，把空间让给原理介绍；
  * - 三节内容渲染：公式上下标、关键词着色、SVG 示意图、「去看 →」定位按钮；
  * - 目录滚动联动（scroll-spy）、面板内快捷键（Esc / 1 2 3 / [ ]）；
  * - 打开 / 关闭、焦点陷阱、背景 inert、读屏播报、localStorage 记忆。
@@ -88,6 +89,7 @@
   var isOpenFlag = false;
   var clarity = DEFAULT_CLARITY;
   var theme = DEFAULT_THEME;
+  var glassAdjustOpen = false;
   var lastFocused = null;
   var keyBound = false;
   var chromeBound = false;
@@ -345,6 +347,7 @@
 
     var reset = $('glass-clarity-reset');
     if (reset) reset.disabled = vars.clarity === DEFAULT_CLARITY;
+    setText('glass-adjust-clarity', '清晰度 ' + vars.clarity + '% · ' + tierLabel(vars.clarity));
   }
 
   function setClarity(value, opts) {
@@ -387,6 +390,7 @@
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     setText('glass-theme-name', vars.label);
+    setText('glass-adjust-theme', '配色 ' + vars.label);
   }
 
   function setTheme(value, opts) {
@@ -400,6 +404,34 @@
 
   function getTheme() {
     return theme;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 玻璃外观调节区：可收放（默认收起，打开设置或重新打开时复位）
+   * ------------------------------------------------------------------ */
+
+  function applyGlassAdjustState() {
+    var panel = $('glass-adjust-panel');
+    var button = $('glass-adjust-toggle');
+    var section = $('glass-adjust');
+    if (panel) panel.hidden = !glassAdjustOpen;
+    if (button) button.setAttribute('aria-expanded', glassAdjustOpen ? 'true' : 'false');
+    if (section && section.classList) section.classList.toggle('is-open', glassAdjustOpen);
+    setText('glass-adjust-action', glassAdjustOpen ? '收起调节' : '展开调节');
+  }
+
+  function setGlassAdjustOpen(open) {
+    glassAdjustOpen = !!open;
+    applyGlassAdjustState();
+    return glassAdjustOpen;
+  }
+
+  function toggleGlassAdjust() {
+    return setGlassAdjustOpen(!glassAdjustOpen);
+  }
+
+  function isGlassAdjustOpen() {
+    return glassAdjustOpen;
   }
 
   function setDragging(on) {
@@ -545,6 +577,8 @@
 
     view.hidden = false;
     isOpenFlag = true;
+    // 每次打开设置都先收起调节区：摘要条让位给下面的原理介绍，需要时再展开。
+    setGlassAdjustOpen(false);
 
     var trigger = $('open-settings');
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
@@ -1294,6 +1328,14 @@
       })(closers[c]);
     }
 
+    var adjustToggle = $('glass-adjust-toggle');
+    if (adjustToggle) {
+      adjustToggle.addEventListener('click', function () {
+        var open = toggleGlassAdjust();
+        announce(open ? '已展开玻璃外观调节' : '已收起玻璃外观调节，返回设置与原理');
+      });
+    }
+
     var slider = $('glass-clarity');
     if (slider) {
       slider.addEventListener('input', function (ev) {
@@ -1358,6 +1400,7 @@
     renderContent();
     bindSpy();
     applyGrain();
+    setGlassAdjustOpen(false);
 
     if (typeof location !== 'undefined' && location.hash === '#settings') {
       // 让 app.js 先完成绑定（它会监听 lg:modal-change 以暂停播放）
@@ -1395,7 +1438,10 @@
     getClarity: getClarity,
     setClarity: setClarity,
     getTheme: getTheme,
-    setTheme: setTheme
+    setTheme: setTheme,
+    isGlassAdjustOpen: isGlassAdjustOpen,
+    setGlassAdjustOpen: setGlassAdjustOpen,
+    toggleGlassAdjust: toggleGlassAdjust
   };
 
   window.LGUI.settings = api;
