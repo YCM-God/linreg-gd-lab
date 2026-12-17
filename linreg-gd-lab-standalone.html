@@ -9,7 +9,8 @@
 <style data-source="src/styles.css">
 /* ==========================================================================
    线性回归 · 梯度下降实验台 —— 样式
-   颜色 / 字号 / 间距 token 见 docs/DESIGN.md §8；深色单主题，不做切换。
+   颜色 / 字号 / 间距 token 见 docs/DESIGN.md §8；主界面保持深色单主题，
+   仅设置玻璃面板提供可记忆的玻璃配色切换（--glass-* 变量见下）。
    ========================================================================== */
 
 :root {
@@ -1007,6 +1008,16 @@ body.zoom-open #toast { z-index: 80; }
   display: grid;
   place-items: center;
   padding: clamp(12px, 3vw, 32px);
+  /* 默认「深海蓝」：JS 未执行时也保持原玻璃观感；settings.js 会按所选配色覆盖。 */
+  --glass-surface-rgb: 12, 18, 26;
+  --glass-scrim-rgb: 9, 14, 20;
+  --glass-sheen-rgb: 120, 145, 175;
+  --glass-accent: #4DD0E1;
+  --glass-accent-bright: #67E8F9;
+  --glass-accent-rgb: 77, 208, 225;
+  --glass-accent-bright-rgb: 103, 232, 249;
+  --glass-glow-a-rgb: 77, 208, 225;
+  --glass-glow-b-rgb: 167, 139, 250;
 }
 .settings-view[hidden] { display: none !important; }
 
@@ -1014,8 +1025,8 @@ body.zoom-open #toast { z-index: 80; }
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(900px 520px at 50% 6%, rgba(77, 208, 225, .06), transparent 62%),
-    radial-gradient(760px 420px at 50% 104%, rgba(167, 139, 250, .05), transparent 66%),
+    radial-gradient(900px 520px at 50% 6%, rgba(var(--glass-glow-a-rgb), .06), transparent 62%),
+    radial-gradient(760px 420px at 50% 104%, rgba(var(--glass-glow-b-rgb), .055), transparent 66%),
     rgba(4, 8, 13, .62);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
@@ -1031,20 +1042,20 @@ body.zoom-open #toast { z-index: 80; }
   flex-direction: column;
   overflow: hidden;
   border-radius: 26px;
-  border: 1px solid rgba(255, 255, 255, .10);
+  border: 1px solid rgba(var(--glass-accent-rgb), .24);
   background:
-    linear-gradient(155deg, rgba(120, 145, 175, .14), rgba(120, 145, 175, 0) 40%),
-    rgba(12, 18, 26, var(--glass-tint, .72));
+    linear-gradient(155deg, rgba(var(--glass-sheen-rgb), .14), rgba(var(--glass-sheen-rgb), 0) 40%),
+    rgba(var(--glass-surface-rgb), var(--glass-tint, .72));
   -webkit-backdrop-filter: blur(var(--glass-blur, 8.6px)) saturate(var(--glass-saturate, 1.37));
   backdrop-filter: blur(var(--glass-blur, 8.6px)) saturate(var(--glass-saturate, 1.37));
   box-shadow:
     0 0 0 1px rgba(140, 170, 205, .08),
     0 40px 120px -40px rgba(0, 0, 0, .92),
-    0 0 90px -30px rgba(77, 208, 225, .20),
+    0 0 90px -30px rgba(var(--glass-glow-a-rgb), .22),
     inset 0 1px 0 rgba(255, 255, 255, .16),
     inset 0 0 0 1px rgba(255, 255, 255, .03);
   outline: none;
-  transition: -webkit-backdrop-filter .18s ease-out, backdrop-filter .18s ease-out, background-color .18s ease-out;
+  transition: -webkit-backdrop-filter .18s ease-out, backdrop-filter .18s ease-out, background-color .18s ease-out, border-color .18s ease-out, box-shadow .18s ease-out;
 }
 
 /* 四角漏光 + 细噪点：都画在玻璃底色之上、正文之下（z-index:-1） */
@@ -1059,8 +1070,8 @@ body.zoom-open #toast { z-index: 80; }
 }
 .settings-shell::before {
   background:
-    radial-gradient(520px 300px at 0% 0%, rgba(77, 208, 225, .10), transparent 70%),
-    radial-gradient(560px 320px at 100% 100%, rgba(167, 139, 250, .09), transparent 70%);
+    radial-gradient(520px 300px at 0% 0%, rgba(var(--glass-glow-a-rgb), .13), transparent 70%),
+    radial-gradient(560px 320px at 100% 100%, rgba(var(--glass-glow-b-rgb), .11), transparent 70%);
 }
 .settings-shell::after {
   background-image: var(--glass-grain, none);
@@ -1101,7 +1112,7 @@ body.zoom-open #toast { z-index: 80; }
   gap: 18px;
   padding: 22px 26px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, .06);
-  background: rgba(9, 14, 20, var(--glass-scrim-band, .58));
+  background: rgba(var(--glass-scrim-rgb), var(--glass-scrim-band, .58));
   transition: background-color .18s ease-out;
 }
 .settings-head-text { min-width: 0; }
@@ -1158,7 +1169,7 @@ body.zoom-open #toast { z-index: 80; }
   padding: 14px 16px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, .07);
-  background: rgba(9, 14, 20, var(--glass-scrim, .61));
+  background: rgba(var(--glass-scrim-rgb), var(--glass-scrim, .61));
   transition: background-color .18s ease-out;
 }
 .settings-control-head {
@@ -1178,7 +1189,7 @@ body.zoom-open #toast { z-index: 80; }
   align-items: baseline;
   gap: 8px;
   font: 500 15px/1.2 var(--font-mono);
-  color: var(--data);
+  color: var(--glass-accent-bright);
   font-variant-numeric: tabular-nums;
 }
 .settings-control-tier {
@@ -1210,31 +1221,31 @@ body.zoom-open #toast { z-index: 80; }
   height: 6px;
   border-radius: 999px;
   border: 1px solid rgba(0, 0, 0, .25);
-  background: linear-gradient(90deg, rgba(77, 208, 225, .16), rgba(77, 208, 225, .58));
+  background: linear-gradient(90deg, rgba(var(--glass-accent-rgb), .16), rgba(var(--glass-accent-rgb), .58));
 }
 #glass-clarity::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--data);
+  background: var(--glass-accent);
   border: 2px solid #0A0F16;
   margin-top: -6px;
-  box-shadow: 0 0 0 3px rgba(77, 208, 225, .18);
+  box-shadow: 0 0 0 3px rgba(var(--glass-accent-rgb), .20);
 }
 #glass-clarity::-moz-range-track {
   height: 6px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(77, 208, 225, .16), rgba(77, 208, 225, .58));
+  background: linear-gradient(90deg, rgba(var(--glass-accent-rgb), .16), rgba(var(--glass-accent-rgb), .58));
 }
 #glass-clarity::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--data);
+  background: var(--glass-accent);
   border: 2px solid #0A0F16;
 }
-#glass-clarity:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 999px; }
+#glass-clarity:focus-visible { outline: 2px solid var(--glass-accent-bright); outline-offset: 4px; border-radius: 999px; }
 .settings-ticks {
   position: absolute;
   left: 8px;
@@ -1275,9 +1286,9 @@ body.zoom-open #toast { z-index: 80; }
 .settings-preset:hover { background: rgba(255, 255, 255, .07); color: var(--text-1); }
 .settings-preset.is-on,
 .settings-preset[aria-pressed="true"] {
-  border-color: rgba(77, 208, 225, .55);
-  background: rgba(77, 208, 225, .10);
-  color: var(--data-bright);
+  border-color: rgba(var(--glass-accent-rgb), .58);
+  background: rgba(var(--glass-accent-rgb), .11);
+  color: var(--glass-accent-bright);
 }
 /* 迷你玻璃色块：斜纹代表背后的页面，越通透露得越多 */
 .settings-preset-swatch {
@@ -1293,6 +1304,114 @@ body.zoom-open #toast { z-index: 80; }
 #glass-preset-frosted .settings-preset-swatch { --swatch-tint: .92; }
 #glass-preset-standard .settings-preset-swatch { --swatch-tint: .70; }
 #glass-preset-clear .settings-preset-swatch { --swatch-tint: .34; }
+
+/* ---------- 玻璃配色选择（保留同一块玻璃，只换色彩气质） ---------- */
+.settings-color-block {
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(255, 255, 255, .075);
+}
+.settings-color-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.settings-color-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--glass-accent-rgb), .30);
+  background: rgba(var(--glass-accent-rgb), .10);
+  color: var(--glass-accent-bright);
+  font: 500 12px/1.2 var(--font-ui);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  transition: background-color .18s ease-out, border-color .18s ease-out, color .18s ease-out;
+}
+.settings-color-current::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--glass-accent-bright);
+  box-shadow: 0 0 10px rgba(var(--glass-glow-a-rgb), .85);
+}
+.settings-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+.settings-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .11);
+  background: rgba(255, 255, 255, .04);
+  color: var(--text-2);
+  font: 500 12px/1.2 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .16s ease-out, border-color .16s ease-out, color .16s ease-out, box-shadow .16s ease-out, transform .12s ease-out;
+}
+.settings-theme:hover {
+  background: rgba(255, 255, 255, .075);
+  border-color: rgba(var(--theme-accent-rgb, 255, 255, 255), .48);
+  color: var(--text-1);
+}
+.settings-theme:active { transform: scale(.985); }
+.settings-theme:focus-visible { outline: 2px solid var(--glass-accent-bright); outline-offset: 2px; }
+.settings-theme.is-on,
+.settings-theme[aria-pressed="true"] {
+  border-color: rgba(var(--glass-accent-rgb), .62);
+  background: rgba(var(--glass-accent-rgb), .13);
+  color: var(--glass-accent-bright);
+  box-shadow:
+    0 0 0 1px rgba(var(--glass-accent-rgb), .10),
+    0 8px 20px -12px rgba(var(--glass-glow-a-rgb), .5),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+/* 像一滴带高光的彩色玻璃珠；每一颗的渐变只用于预览，不改变按钮外的主题。 */
+.settings-theme-swatch {
+  position: relative;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .28);
+  background: linear-gradient(135deg, var(--swatch-a, #A5F3FC), var(--swatch-b, #38BDF8) 54%, var(--swatch-c, #818CF8));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, .48),
+    inset 0 -4px 7px rgba(8, 10, 18, .32),
+    0 3px 8px -2px rgba(0, 0, 0, .55);
+}
+.settings-theme-swatch::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  top: 12%;
+  width: 44%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .46);
+  filter: blur(1.5px);
+  transform: rotate(-18deg);
+}
+.settings-theme-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.settings-theme[data-glass-theme="abyss"] { --theme-accent-rgb: 77, 208, 225; --swatch-a: #A5F3FC; --swatch-b: #38BDF8; --swatch-c: #818CF8; }
+.settings-theme[data-glass-theme="mint"] { --theme-accent-rgb: 94, 234, 212; --swatch-a: #D1FAE5; --swatch-b: #2DD4BF; --swatch-c: #059669; }
+.settings-theme[data-glass-theme="violet"] { --theme-accent-rgb: 196, 181, 253; --swatch-a: #F3E8FF; --swatch-b: #C084FC; --swatch-c: #7C3AED; }
+.settings-theme[data-glass-theme="rose"] { --theme-accent-rgb: 253, 164, 175; --swatch-a: #FFE4E6; --swatch-b: #FB7185; --swatch-c: #BE185D; }
+.settings-theme[data-glass-theme="amber"] { --theme-accent-rgb: 252, 211, 77; --swatch-a: #FEF9C3; --swatch-b: #FBBF24; --swatch-c: #EA580C; }
+.settings-color-block .settings-note { margin-top: 10px; }
 
 .settings-reset {
   margin-left: auto;
@@ -1355,7 +1474,7 @@ body.zoom-open #toast { z-index: 80; }
   gap: 4px;
   padding: 6px;
   border-radius: 12px;
-  background: rgba(9, 14, 20, var(--glass-scrim-band, .58));
+  background: rgba(var(--glass-scrim-rgb), var(--glass-scrim-band, .58));
   transition: background-color .18s ease-out;
 }
 .settings-jump {
@@ -1379,12 +1498,12 @@ body.zoom-open #toast { z-index: 80; }
 .settings-jump:hover { background: rgba(255, 255, 255, .05); color: var(--text-1); }
 .settings-jump.is-on,
 .settings-jump[aria-current="true"] {
-  border-left-color: var(--data);
-  background: rgba(77, 208, 225, .08);
+  border-left-color: var(--glass-accent);
+  background: rgba(var(--glass-accent-rgb), .09);
   color: var(--text-1);
 }
 .settings-jump.is-on span,
-.settings-jump[aria-current="true"] span { color: var(--data); }
+.settings-jump[aria-current="true"] span { color: var(--glass-accent-bright); }
 
 /* ---------- 内容列 ---------- */
 .settings-content {
@@ -1395,7 +1514,7 @@ body.zoom-open #toast { z-index: 80; }
   padding-bottom: 8px;
 }
 .settings-section {
-  background: rgba(9, 14, 20, var(--glass-scrim, .61));
+  background: rgba(var(--glass-scrim-rgb), var(--glass-scrim, .61));
   border: 1px solid rgba(255, 255, 255, .05);
   border-radius: 18px;
   padding: 22px 24px;
@@ -1408,7 +1527,7 @@ body.zoom-open #toast { z-index: 80; }
   flex: 0 0 auto;
   font: 500 11px/1.5 var(--font-mono);
   letter-spacing: .08em;
-  color: var(--data);
+  color: var(--glass-accent-bright);
 }
 .settings-sec-title {
   margin: 0;
@@ -1420,7 +1539,7 @@ body.zoom-open #toast { z-index: 80; }
 .settings-summary {
   margin: 0 0 12px;
   padding-left: 10px;
-  border-left: 2px solid rgba(77, 208, 225, .38);
+  border-left: 2px solid rgba(var(--glass-accent-rgb), .42);
   font-size: 13px;
   line-height: 1.65;
   color: var(--text-2);
@@ -1440,13 +1559,13 @@ body.zoom-open #toast { z-index: 80; }
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(77, 208, 225, .20);
-  background: rgba(77, 208, 225, .055);
+  border: 1px solid rgba(var(--glass-accent-rgb), .22);
+  background: rgba(var(--glass-accent-rgb), .06);
 }
 .settings-formula-expr {
   display: block;
   font: 500 15px/1.7 var(--font-mono);
-  color: var(--data-bright);
+  color: var(--glass-accent-bright);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1569,7 +1688,7 @@ body.zoom-open #toast { z-index: 80; }
   width: 3px;
   height: 12px;
   border-radius: 999px;
-  background: rgba(77, 208, 225, .55);
+  background: rgba(var(--glass-accent-rgb), .60);
 }
 .settings-point-label {
   margin-right: 6px;
@@ -1584,9 +1703,9 @@ body.zoom-open #toast { z-index: 80; }
   height: 22px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid rgba(77, 208, 225, .35);
-  background: rgba(77, 208, 225, .08);
-  color: var(--data-bright);
+  border: 1px solid rgba(var(--glass-accent-rgb), .38);
+  background: rgba(var(--glass-accent-rgb), .09);
+  color: var(--glass-accent-bright);
   font: 500 11px/1 var(--font-ui);
   white-space: nowrap;
   vertical-align: 1px;
@@ -1594,8 +1713,8 @@ body.zoom-open #toast { z-index: 80; }
   transition: background .12s ease-out, border-color .12s ease-out;
 }
 .settings-point-go:hover {
-  background: rgba(77, 208, 225, .18);
-  border-color: rgba(77, 208, 225, .6);
+  background: rgba(var(--glass-accent-rgb), .18);
+  border-color: rgba(var(--glass-accent-rgb), .62);
 }
 
 /* 被「去看」定位到的页面元素：1.2s 描边脉冲；reduced-motion 下为静态描边 */
@@ -1623,7 +1742,7 @@ body.zoom-open #toast { z-index: 80; }
   gap: 6px 18px;
   padding: 9px 26px 12px;
   border-top: 1px solid rgba(255, 255, 255, .06);
-  background: rgba(9, 14, 20, var(--glass-scrim-band, .58));
+  background: rgba(var(--glass-scrim-rgb), var(--glass-scrim-band, .58));
   font-size: 11px;
   line-height: 1.55;
   color: var(--text-2);
@@ -1665,8 +1784,8 @@ body.settings-open { overflow: hidden; }
   }
   .settings-jump.is-on,
   .settings-jump[aria-current="true"] {
-    border-color: rgba(77, 208, 225, .5);
-    border-left-color: rgba(77, 208, 225, .5);
+    border-color: rgba(var(--glass-accent-rgb), .5);
+    border-left-color: rgba(var(--glass-accent-rgb), .5);
   }
   /* 平板也保留可读行宽，不随面板拉满 */
   .settings-content { max-width: 720px; margin: 0 auto; }
@@ -1681,6 +1800,8 @@ body.settings-open { overflow: hidden; }
   .settings-lede { font-size: 12px; }
   .settings-eyebrow { letter-spacing: .12em; }
   .settings-glass-control { margin: 10px 16px 0; padding: 12px 12px; border-radius: 14px; }
+  .settings-themes { gap: 6px; }
+  .settings-theme { gap: 6px; padding: 0 8px 0 6px; }
   .settings-slider-row { gap: 8px; }
   .settings-end { font-size: 10px; }
   .settings-body { padding: 12px 16px 4px; gap: 12px; }
@@ -1694,6 +1815,7 @@ body.settings-open { overflow: hidden; }
 @media (pointer: coarse) {
   .settings-trigger { min-height: 44px; }
   .settings-preset { min-height: 40px; }
+  .settings-theme { min-height: 44px; }
 }
 
 </style>
@@ -2073,7 +2195,7 @@ body.settings-open { overflow: hidden; }
       <div class="settings-head-text">
         <p class="settings-eyebrow" id="settings-eyebrow">Settings · Principles</p>
         <h2 id="settings-title">设置与原理</h2>
-        <p id="settings-desc" class="settings-lede">调整玻璃清晰度，并读一读这个实验台背后的线性回归与梯度下降。</p>
+        <p id="settings-desc" class="settings-lede">调整玻璃清晰度与配色，并读一读这个实验台背后的线性回归与梯度下降。</p>
       </div>
       <button id="close-settings" class="settings-close" type="button" aria-label="关闭设置">
         <span aria-hidden="true">✕</span>
@@ -2103,6 +2225,20 @@ body.settings-open { overflow: hidden; }
         <button type="button" class="settings-reset" id="glass-clarity-reset" disabled>恢复默认</button>
       </div>
       <p class="settings-note">往左更磨砂：背景更模糊、底色更实；往右更通透：能看见背后的演示。内容区始终保有可读底衬。</p>
+      <div class="settings-color-block">
+        <div class="settings-color-head">
+          <span id="glass-color-label" class="settings-control-label">玻璃配色</span>
+          <span class="settings-color-current"><span id="glass-theme-name">深海蓝</span></span>
+        </div>
+        <div id="glass-themes" class="settings-themes" role="group" aria-labelledby="glass-color-label">
+          <button type="button" class="settings-theme is-on" id="glass-theme-abyss" data-glass-theme="abyss" aria-pressed="true" title="青蓝 × 紫罗兰"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">深海蓝</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-mint" data-glass-theme="mint" aria-pressed="false" title="薄荷 × 翡翠"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">薄荷绿</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-violet" data-glass-theme="violet" aria-pressed="false" title="紫罗兰 × 洋红"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">暮光紫</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-rose" data-glass-theme="rose" aria-pressed="false" title="玫瑰 × 蜜桃"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">玫瑰粉</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-amber" data-glass-theme="amber" aria-pressed="false" title="琥珀 × 暖橙"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">琥珀金</span></button>
+        </div>
+        <p class="settings-note">换一种玻璃色：底色、光晕和控件强调色一起变化；模糊、透光、细噪点与高光描边始终保留。</p>
+      </div>
     </section>
 
     <div class="settings-body">
@@ -5984,7 +6120,7 @@ var LG_SETTINGS_CONTENT = (function () {
   return {
     eyebrow: 'Settings · Principles',
     title: '设置与原理',
-    lede: '这里的每一张图、每一个读数都能对回一条公式：从残差到损失，再从梯度走一步。',
+    lede: '调整玻璃清晰度与配色，再读一读这里的每一张图：它们都能对回一条公式。',
     footer: '口径：J = 1/(2n)·Σe²，MSE = 2J；更新时沿负梯度走一步。',
 
     sections: [
@@ -6104,6 +6240,7 @@ if (typeof window !== 'undefined') {
  *
  * 能力：
  * - 清晰度 0–100 → --glass-blur / --glass-tint / --glass-saturate / --glass-scrim / --glass-scrim-band；
+ * - 五套玻璃配色 → --glass-surface-rgb / --glass-scrim-rgb / --glass-accent* / --glass-glow-*-rgb；
  * - 三节内容渲染：公式上下标、关键词着色、SVG 示意图、「去看 →」定位按钮；
  * - 目录滚动联动（scroll-spy）、面板内快捷键（Esc / 1 2 3 / [ ]）；
  * - 打开 / 关闭、焦点陷阱、背景 inert、读屏播报、localStorage 记忆。
@@ -6114,7 +6251,9 @@ if (typeof window !== 'undefined') {
   window.LGUI = window.LGUI || {};
 
   var STORAGE_KEY = 'lg.glassClarity.v1';
+  var THEME_STORAGE_KEY = 'lg.glassTheme.v1';
   var DEFAULT_CLARITY = 64;
+  var DEFAULT_THEME = 'abyss';
   var MAX_CLARITY = 100;
   var CLOSE_MS = 120;
   var POINT_MS = 1200;
@@ -6134,6 +6273,44 @@ if (typeof window !== 'undefined') {
   ];
   var KEYWORD_RE = null;
 
+  /**
+   * 玻璃配色：只改变玻璃的底色、光晕和交互强调色；
+   * 模糊、透光、细噪点、高光描边这套玻璃语言保持不变。
+   * 每套配色的底色与底衬都保持足够深，确保最亮背景上正文仍然可读。
+   */
+  var THEMES = [
+    {
+      id: 'abyss', label: '深海蓝', hint: '青蓝 × 紫罗兰',
+      surfaceRgb: '12, 18, 26', scrimRgb: '9, 14, 20', sheenRgb: '120, 145, 175',
+      accent: '#4DD0E1', accentBright: '#67E8F9', accentRgb: '77, 208, 225', accentBrightRgb: '103, 232, 249',
+      glowA: '77, 208, 225', glowB: '167, 139, 250'
+    },
+    {
+      id: 'mint', label: '薄荷绿', hint: '薄荷 × 翡翠',
+      surfaceRgb: '9, 25, 23', scrimRgb: '5, 17, 16', sheenRgb: '110, 175, 165',
+      accent: '#5EEAD4', accentBright: '#99F6E4', accentRgb: '94, 234, 212', accentBrightRgb: '153, 246, 228',
+      glowA: '52, 211, 153', glowB: '45, 212, 191'
+    },
+    {
+      id: 'violet', label: '暮光紫', hint: '紫罗兰 × 洋红',
+      surfaceRgb: '20, 14, 34', scrimRgb: '13, 9, 25', sheenRgb: '155, 135, 205',
+      accent: '#C4B5FD', accentBright: '#DDD6FE', accentRgb: '196, 181, 253', accentBrightRgb: '221, 214, 254',
+      glowA: '167, 139, 250', glowB: '232, 121, 249'
+    },
+    {
+      id: 'rose', label: '玫瑰粉', hint: '玫瑰 × 蜜桃',
+      surfaceRgb: '30, 15, 24', scrimRgb: '21, 10, 17', sheenRgb: '190, 135, 155',
+      accent: '#FDA4AF', accentBright: '#FECDD3', accentRgb: '253, 164, 175', accentBrightRgb: '254, 205, 211',
+      glowA: '251, 113, 133', glowB: '255, 146, 110'
+    },
+    {
+      id: 'amber', label: '琥珀金', hint: '琥珀 × 暖橙',
+      surfaceRgb: '27, 20, 11', scrimRgb: '18, 13, 7', sheenRgb: '190, 155, 100',
+      accent: '#FCD34D', accentBright: '#FEF08A', accentRgb: '252, 211, 77', accentBrightRgb: '254, 240, 138',
+      glowA: '251, 191, 36', glowB: '249, 115, 22'
+    }
+  ];
+
   /** 公式里的 Unicode 上下标 → 真上下标元素。 */
   var SUB_CHARS = { 'ᵢ': 'i', 'ⱼ': 'j', 'ₜ': 't', '₁': '1', '₂': '2', '₃': '3', '₌': '=', 'ₙ': 'n' };
   var SUP_CHARS = { '²': '2', '³': '3', '⁴': '4', 'ⁿ': 'n', 'ᵀ': 'T' };
@@ -6141,6 +6318,7 @@ if (typeof window !== 'undefined') {
   /* 运行期状态（不读取 DOM） */
   var isOpenFlag = false;
   var clarity = DEFAULT_CLARITY;
+  var theme = DEFAULT_THEME;
   var lastFocused = null;
   var keyBound = false;
   var chromeBound = false;
@@ -6268,6 +6446,47 @@ if (typeof window !== 'undefined') {
     };
   }
 
+  /**
+   * 纯函数：文案 / 存储里的值 → 已注册的配色 id；未知值回退到默认配色。
+   * @param {*} value
+   * @returns {string}
+   */
+  function normalizeTheme(value) {
+    if (typeof value === 'string') {
+      var id = value.trim().toLowerCase();
+      for (var i = 0; i < THEMES.length; i += 1) {
+        if (THEMES[i].id === id) return id;
+      }
+    }
+    return DEFAULT_THEME;
+  }
+
+  /**
+   * 纯函数：配色 → 写入 #settings-view 的 CSS 变量（测试直接调用）。
+   * @param {*} value 配色 id；未知值回退到默认配色。
+   * @returns {{theme:string,label:string,surfaceRgb:string,scrimRgb:string,sheenRgb:string,accent:string,accentBright:string,accentRgb:string,accentBrightRgb:string,glowA:string,glowB:string}}
+   */
+  function themeToVars(value) {
+    var id = normalizeTheme(value);
+    var picked = THEMES[0];
+    for (var i = 0; i < THEMES.length; i += 1) {
+      if (THEMES[i].id === id) { picked = THEMES[i]; break; }
+    }
+    return {
+      theme: picked.id,
+      label: picked.label,
+      surfaceRgb: picked.surfaceRgb,
+      scrimRgb: picked.scrimRgb,
+      sheenRgb: picked.sheenRgb,
+      accent: picked.accent,
+      accentBright: picked.accentBright,
+      accentRgb: picked.accentRgb,
+      accentBrightRgb: picked.accentBrightRgb,
+      glowA: picked.glowA,
+      glowB: picked.glowB
+    };
+  }
+
   /* ------------------------------------------------------------------ *
    * 持久化（读写都不允许抛错）
    * ------------------------------------------------------------------ */
@@ -6289,6 +6508,30 @@ if (typeof window !== 'undefined') {
     try {
       if (typeof localStorage === 'undefined' || !localStorage) return;
       localStorage.setItem(STORAGE_KEY, String(value));
+    } catch (err) {
+      /* 隐私模式 / 配额不足：忽略，不打断交互 */
+    }
+  }
+
+  function readStoredTheme() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return null;
+      var raw = localStorage.getItem(THEME_STORAGE_KEY);
+      if (typeof raw !== 'string') return null;
+      var id = raw.trim().toLowerCase();
+      for (var i = 0; i < THEMES.length; i += 1) {
+        if (THEMES[i].id === id) return id;
+      }
+      return null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeStoredTheme(value) {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return;
+      localStorage.setItem(THEME_STORAGE_KEY, String(value));
     } catch (err) {
       /* 隐私模式 / 配额不足：忽略，不打断交互 */
     }
@@ -6346,6 +6589,48 @@ if (typeof window !== 'undefined') {
 
   function getClarity() {
     return clarity;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 配色应用
+   * ------------------------------------------------------------------ */
+
+  function applyThemeToDom(vars) {
+    var view = $('settings-view');
+    if (view && view.style && typeof view.style.setProperty === 'function') {
+      view.style.setProperty('--glass-surface-rgb', vars.surfaceRgb);
+      view.style.setProperty('--glass-scrim-rgb', vars.scrimRgb);
+      view.style.setProperty('--glass-sheen-rgb', vars.sheenRgb);
+      view.style.setProperty('--glass-accent', vars.accent);
+      view.style.setProperty('--glass-accent-bright', vars.accentBright);
+      view.style.setProperty('--glass-accent-rgb', vars.accentRgb);
+      view.style.setProperty('--glass-accent-bright-rgb', vars.accentBrightRgb);
+      view.style.setProperty('--glass-glow-a-rgb', vars.glowA);
+      view.style.setProperty('--glass-glow-b-rgb', vars.glowB);
+      view.setAttribute('data-glass-theme', vars.theme);
+    }
+
+    var buttons = all('.settings-theme');
+    for (var i = 0; i < buttons.length; i += 1) {
+      var button = buttons[i];
+      var on = button.getAttribute('data-glass-theme') === vars.theme;
+      if (button.classList) button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    setText('glass-theme-name', vars.label);
+  }
+
+  function setTheme(value, opts) {
+    var options = opts || {};
+    var vars = themeToVars(value);
+    theme = vars.theme;
+    applyThemeToDom(vars);
+    if (options.persist !== false) writeStoredTheme(theme);
+    return theme;
+  }
+
+  function getTheme() {
+    return theme;
   }
 
   function setDragging(on) {
@@ -7270,6 +7555,16 @@ if (typeof window !== 'undefined') {
       });
     }
 
+    var themeButtons = all('.settings-theme');
+    for (var t = 0; t < themeButtons.length; t += 1) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          var next = setTheme(button.getAttribute('data-glass-theme'));
+          announce('玻璃配色已切换为「' + themeToVars(next).label + '」');
+        });
+      })(themeButtons[t]);
+    }
+
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('hashchange', function () {
         if (typeof location !== 'undefined' && location.hash === '#settings') open();
@@ -7289,6 +7584,8 @@ if (typeof window !== 'undefined') {
 
     var stored = readStoredClarity();
     setClarity(stored == null ? DEFAULT_CLARITY : stored, { persist: false });
+    var storedTheme = readStoredTheme();
+    setTheme(storedTheme == null ? DEFAULT_THEME : storedTheme, { persist: false });
     renderContent();
     bindSpy();
     applyGrain();
@@ -7316,13 +7613,20 @@ if (typeof window !== 'undefined') {
   var api = {
     DEFAULT_CLARITY: DEFAULT_CLARITY,
     STORAGE_KEY: STORAGE_KEY,
+    DEFAULT_THEME: DEFAULT_THEME,
+    THEME_STORAGE_KEY: THEME_STORAGE_KEY,
+    THEMES: THEMES,
     clarityToVars: clarityToVars,
     scrimFor: scrimFor,
+    normalizeTheme: normalizeTheme,
+    themeToVars: themeToVars,
     open: open,
     close: close,
     isOpen: isOpen,
     getClarity: getClarity,
-    setClarity: setClarity
+    setClarity: setClarity,
+    getTheme: getTheme,
+    setTheme: setTheme
   };
 
   window.LGUI.settings = api;

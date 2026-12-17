@@ -9,6 +9,7 @@
  *
  * 能力：
  * - 清晰度 0–100 → --glass-blur / --glass-tint / --glass-saturate / --glass-scrim / --glass-scrim-band；
+ * - 五套玻璃配色 → --glass-surface-rgb / --glass-scrim-rgb / --glass-accent* / --glass-glow-*-rgb；
  * - 三节内容渲染：公式上下标、关键词着色、SVG 示意图、「去看 →」定位按钮；
  * - 目录滚动联动（scroll-spy）、面板内快捷键（Esc / 1 2 3 / [ ]）；
  * - 打开 / 关闭、焦点陷阱、背景 inert、读屏播报、localStorage 记忆。
@@ -19,7 +20,9 @@
   window.LGUI = window.LGUI || {};
 
   var STORAGE_KEY = 'lg.glassClarity.v1';
+  var THEME_STORAGE_KEY = 'lg.glassTheme.v1';
   var DEFAULT_CLARITY = 64;
+  var DEFAULT_THEME = 'abyss';
   var MAX_CLARITY = 100;
   var CLOSE_MS = 120;
   var POINT_MS = 1200;
@@ -39,6 +42,44 @@
   ];
   var KEYWORD_RE = null;
 
+  /**
+   * 玻璃配色：只改变玻璃的底色、光晕和交互强调色；
+   * 模糊、透光、细噪点、高光描边这套玻璃语言保持不变。
+   * 每套配色的底色与底衬都保持足够深，确保最亮背景上正文仍然可读。
+   */
+  var THEMES = [
+    {
+      id: 'abyss', label: '深海蓝', hint: '青蓝 × 紫罗兰',
+      surfaceRgb: '12, 18, 26', scrimRgb: '9, 14, 20', sheenRgb: '120, 145, 175',
+      accent: '#4DD0E1', accentBright: '#67E8F9', accentRgb: '77, 208, 225', accentBrightRgb: '103, 232, 249',
+      glowA: '77, 208, 225', glowB: '167, 139, 250'
+    },
+    {
+      id: 'mint', label: '薄荷绿', hint: '薄荷 × 翡翠',
+      surfaceRgb: '9, 25, 23', scrimRgb: '5, 17, 16', sheenRgb: '110, 175, 165',
+      accent: '#5EEAD4', accentBright: '#99F6E4', accentRgb: '94, 234, 212', accentBrightRgb: '153, 246, 228',
+      glowA: '52, 211, 153', glowB: '45, 212, 191'
+    },
+    {
+      id: 'violet', label: '暮光紫', hint: '紫罗兰 × 洋红',
+      surfaceRgb: '20, 14, 34', scrimRgb: '13, 9, 25', sheenRgb: '155, 135, 205',
+      accent: '#C4B5FD', accentBright: '#DDD6FE', accentRgb: '196, 181, 253', accentBrightRgb: '221, 214, 254',
+      glowA: '167, 139, 250', glowB: '232, 121, 249'
+    },
+    {
+      id: 'rose', label: '玫瑰粉', hint: '玫瑰 × 蜜桃',
+      surfaceRgb: '30, 15, 24', scrimRgb: '21, 10, 17', sheenRgb: '190, 135, 155',
+      accent: '#FDA4AF', accentBright: '#FECDD3', accentRgb: '253, 164, 175', accentBrightRgb: '254, 205, 211',
+      glowA: '251, 113, 133', glowB: '255, 146, 110'
+    },
+    {
+      id: 'amber', label: '琥珀金', hint: '琥珀 × 暖橙',
+      surfaceRgb: '27, 20, 11', scrimRgb: '18, 13, 7', sheenRgb: '190, 155, 100',
+      accent: '#FCD34D', accentBright: '#FEF08A', accentRgb: '252, 211, 77', accentBrightRgb: '254, 240, 138',
+      glowA: '251, 191, 36', glowB: '249, 115, 22'
+    }
+  ];
+
   /** 公式里的 Unicode 上下标 → 真上下标元素。 */
   var SUB_CHARS = { 'ᵢ': 'i', 'ⱼ': 'j', 'ₜ': 't', '₁': '1', '₂': '2', '₃': '3', '₌': '=', 'ₙ': 'n' };
   var SUP_CHARS = { '²': '2', '³': '3', '⁴': '4', 'ⁿ': 'n', 'ᵀ': 'T' };
@@ -46,6 +87,7 @@
   /* 运行期状态（不读取 DOM） */
   var isOpenFlag = false;
   var clarity = DEFAULT_CLARITY;
+  var theme = DEFAULT_THEME;
   var lastFocused = null;
   var keyBound = false;
   var chromeBound = false;
@@ -173,6 +215,47 @@
     };
   }
 
+  /**
+   * 纯函数：文案 / 存储里的值 → 已注册的配色 id；未知值回退到默认配色。
+   * @param {*} value
+   * @returns {string}
+   */
+  function normalizeTheme(value) {
+    if (typeof value === 'string') {
+      var id = value.trim().toLowerCase();
+      for (var i = 0; i < THEMES.length; i += 1) {
+        if (THEMES[i].id === id) return id;
+      }
+    }
+    return DEFAULT_THEME;
+  }
+
+  /**
+   * 纯函数：配色 → 写入 #settings-view 的 CSS 变量（测试直接调用）。
+   * @param {*} value 配色 id；未知值回退到默认配色。
+   * @returns {{theme:string,label:string,surfaceRgb:string,scrimRgb:string,sheenRgb:string,accent:string,accentBright:string,accentRgb:string,accentBrightRgb:string,glowA:string,glowB:string}}
+   */
+  function themeToVars(value) {
+    var id = normalizeTheme(value);
+    var picked = THEMES[0];
+    for (var i = 0; i < THEMES.length; i += 1) {
+      if (THEMES[i].id === id) { picked = THEMES[i]; break; }
+    }
+    return {
+      theme: picked.id,
+      label: picked.label,
+      surfaceRgb: picked.surfaceRgb,
+      scrimRgb: picked.scrimRgb,
+      sheenRgb: picked.sheenRgb,
+      accent: picked.accent,
+      accentBright: picked.accentBright,
+      accentRgb: picked.accentRgb,
+      accentBrightRgb: picked.accentBrightRgb,
+      glowA: picked.glowA,
+      glowB: picked.glowB
+    };
+  }
+
   /* ------------------------------------------------------------------ *
    * 持久化（读写都不允许抛错）
    * ------------------------------------------------------------------ */
@@ -194,6 +277,30 @@
     try {
       if (typeof localStorage === 'undefined' || !localStorage) return;
       localStorage.setItem(STORAGE_KEY, String(value));
+    } catch (err) {
+      /* 隐私模式 / 配额不足：忽略，不打断交互 */
+    }
+  }
+
+  function readStoredTheme() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return null;
+      var raw = localStorage.getItem(THEME_STORAGE_KEY);
+      if (typeof raw !== 'string') return null;
+      var id = raw.trim().toLowerCase();
+      for (var i = 0; i < THEMES.length; i += 1) {
+        if (THEMES[i].id === id) return id;
+      }
+      return null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeStoredTheme(value) {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return;
+      localStorage.setItem(THEME_STORAGE_KEY, String(value));
     } catch (err) {
       /* 隐私模式 / 配额不足：忽略，不打断交互 */
     }
@@ -251,6 +358,48 @@
 
   function getClarity() {
     return clarity;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 配色应用
+   * ------------------------------------------------------------------ */
+
+  function applyThemeToDom(vars) {
+    var view = $('settings-view');
+    if (view && view.style && typeof view.style.setProperty === 'function') {
+      view.style.setProperty('--glass-surface-rgb', vars.surfaceRgb);
+      view.style.setProperty('--glass-scrim-rgb', vars.scrimRgb);
+      view.style.setProperty('--glass-sheen-rgb', vars.sheenRgb);
+      view.style.setProperty('--glass-accent', vars.accent);
+      view.style.setProperty('--glass-accent-bright', vars.accentBright);
+      view.style.setProperty('--glass-accent-rgb', vars.accentRgb);
+      view.style.setProperty('--glass-accent-bright-rgb', vars.accentBrightRgb);
+      view.style.setProperty('--glass-glow-a-rgb', vars.glowA);
+      view.style.setProperty('--glass-glow-b-rgb', vars.glowB);
+      view.setAttribute('data-glass-theme', vars.theme);
+    }
+
+    var buttons = all('.settings-theme');
+    for (var i = 0; i < buttons.length; i += 1) {
+      var button = buttons[i];
+      var on = button.getAttribute('data-glass-theme') === vars.theme;
+      if (button.classList) button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    setText('glass-theme-name', vars.label);
+  }
+
+  function setTheme(value, opts) {
+    var options = opts || {};
+    var vars = themeToVars(value);
+    theme = vars.theme;
+    applyThemeToDom(vars);
+    if (options.persist !== false) writeStoredTheme(theme);
+    return theme;
+  }
+
+  function getTheme() {
+    return theme;
   }
 
   function setDragging(on) {
@@ -1175,6 +1324,16 @@
       });
     }
 
+    var themeButtons = all('.settings-theme');
+    for (var t = 0; t < themeButtons.length; t += 1) {
+      (function (button) {
+        button.addEventListener('click', function () {
+          var next = setTheme(button.getAttribute('data-glass-theme'));
+          announce('玻璃配色已切换为「' + themeToVars(next).label + '」');
+        });
+      })(themeButtons[t]);
+    }
+
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('hashchange', function () {
         if (typeof location !== 'undefined' && location.hash === '#settings') open();
@@ -1194,6 +1353,8 @@
 
     var stored = readStoredClarity();
     setClarity(stored == null ? DEFAULT_CLARITY : stored, { persist: false });
+    var storedTheme = readStoredTheme();
+    setTheme(storedTheme == null ? DEFAULT_THEME : storedTheme, { persist: false });
     renderContent();
     bindSpy();
     applyGrain();
@@ -1221,13 +1382,20 @@
   var api = {
     DEFAULT_CLARITY: DEFAULT_CLARITY,
     STORAGE_KEY: STORAGE_KEY,
+    DEFAULT_THEME: DEFAULT_THEME,
+    THEME_STORAGE_KEY: THEME_STORAGE_KEY,
+    THEMES: THEMES,
     clarityToVars: clarityToVars,
     scrimFor: scrimFor,
+    normalizeTheme: normalizeTheme,
+    themeToVars: themeToVars,
     open: open,
     close: close,
     isOpen: isOpen,
     getClarity: getClarity,
-    setClarity: setClarity
+    setClarity: setClarity,
+    getTheme: getTheme,
+    setTheme: setTheme
   };
 
   window.LGUI.settings = api;

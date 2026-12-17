@@ -334,7 +334,7 @@
       <div class="settings-head-text">
         <p class="settings-eyebrow" id="settings-eyebrow">Settings · Principles</p>
         <h2 id="settings-title">设置与原理</h2>
-        <p id="settings-desc" class="settings-lede">调整玻璃清晰度，并读一读这个实验台背后的线性回归与梯度下降。</p>
+        <p id="settings-desc" class="settings-lede">调整玻璃清晰度与配色，并读一读这个实验台背后的线性回归与梯度下降。</p>
       </div>
       <button id="close-settings" class="settings-close" type="button" aria-label="关闭设置">
         <span aria-hidden="true">✕</span>
@@ -364,6 +364,20 @@
         <button type="button" class="settings-reset" id="glass-clarity-reset" disabled>恢复默认</button>
       </div>
       <p class="settings-note">往左更磨砂：背景更模糊、底色更实；往右更通透：能看见背后的演示。内容区始终保有可读底衬。</p>
+      <div class="settings-color-block">
+        <div class="settings-color-head">
+          <span id="glass-color-label" class="settings-control-label">玻璃配色</span>
+          <span class="settings-color-current"><span id="glass-theme-name">深海蓝</span></span>
+        </div>
+        <div id="glass-themes" class="settings-themes" role="group" aria-labelledby="glass-color-label">
+          <button type="button" class="settings-theme is-on" id="glass-theme-abyss" data-glass-theme="abyss" aria-pressed="true" title="青蓝 × 紫罗兰"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">深海蓝</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-mint" data-glass-theme="mint" aria-pressed="false" title="薄荷 × 翡翠"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">薄荷绿</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-violet" data-glass-theme="violet" aria-pressed="false" title="紫罗兰 × 洋红"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">暮光紫</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-rose" data-glass-theme="rose" aria-pressed="false" title="玫瑰 × 蜜桃"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">玫瑰粉</span></button>
+          <button type="button" class="settings-theme" id="glass-theme-amber" data-glass-theme="amber" aria-pressed="false" title="琥珀 × 暖橙"><span class="settings-theme-swatch" aria-hidden="true"></span><span class="settings-theme-label">琥珀金</span></button>
+        </div>
+        <p class="settings-note">换一种玻璃色：底色、光晕和控件强调色一起变化；模糊、透光、细噪点与高光描边始终保留。</p>
+      </div>
     </section>
 
     <div class="settings-body">
